@@ -13,10 +13,11 @@ const match = (uid: string, updated_at: string, extra: Partial<BackupMatch> = {}
   updated_at,
   ...extra,
 });
-const version = (uid: string, version_number: number, created_at: string): BackupVersion => ({
+const version = (uid: string, version_number: number, created_at: string, minor_number = 0): BackupVersion => ({
   ...valid().deck_versions[0],
   uid,
   version_number,
+  minor_number,
   created_at,
   updated_at: created_at,
 });
@@ -76,9 +77,17 @@ describe('mergeBackups', () => {
     const local: Backup = { ...valid(), deck_versions: [version('v1', 1, '2026-12-01T00:00:00Z'), version('vA', 2, '2026-12-10T00:00:00Z')] };
     const remote: Backup = { ...valid(), deck_versions: [version('v1', 1, '2026-12-01T00:00:00Z'), version('vB', 2, '2026-12-09T00:00:00Z')] };
     const r = mergeBackups(local, remote, NOW);
-    const numbers = Object.fromEntries(r.merged.deck_versions.map((v) => [v.uid, v.version_number]));
-    assert.deepEqual(numbers, { v1: 1, vB: 2, vA: 3 });
+    const numbers = Object.fromEntries(r.merged.deck_versions.map((v) => [v.uid, `${v.version_number}.${v.minor_number}`]));
+    assert.deepEqual(numbers, { v1: '1.0', vB: '2.0', vA: '2.1' });
     assert.equal(r.merged.deck_versions.find((v) => v.uid === 'vA')?.updated_at, NOW);
+  });
+
+  it('renumbers clashing minor versions past the highest existing point release', () => {
+    const local: Backup = { ...valid(), deck_versions: [version('v1', 1, '2026-12-01T00:00:00Z'), version('vA', 1, '2026-12-10T00:00:00Z', 1), version('vC', 1, '2026-12-11T00:00:00Z', 2)] };
+    const remote: Backup = { ...valid(), deck_versions: [version('v1', 1, '2026-12-01T00:00:00Z'), version('vB', 1, '2026-12-09T00:00:00Z', 1)] };
+    const r = mergeBackups(local, remote, NOW);
+    const numbers = Object.fromEntries(r.merged.deck_versions.map((v) => [v.uid, `${v.version_number}.${v.minor_number}`]));
+    assert.deepEqual(numbers, { v1: '1.0', vB: '1.1', vA: '1.2', vC: '1.3' });
   });
 
   it('is a no-op for identical copies and converges after one round', () => {

@@ -11,6 +11,7 @@ import { Button, Card, Chip, ChipRow, Field } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
 import { findGuideEntry } from '@/lib/repo';
 import type { DeckVersion, MatchInput, PlayDraw, SideboardGuideEntry } from '@/lib/types';
+import { versionTitle } from '@/lib/versions';
 
 export type MatchSuggestions = {
   opponent_name: string[];
@@ -103,7 +104,7 @@ export function MatchForm({
           {versions.map((v) => (
             <Chip
               key={v.id}
-              label={`v${v.version_number}${v.label ? ` · ${v.label}` : ''}`}
+              label={versionTitle(v)}
               selected={v.id === versionId}
               onPress={() => setVersionId(v.id)}
             />

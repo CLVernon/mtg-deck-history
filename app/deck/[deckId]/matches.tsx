@@ -8,6 +8,7 @@ import { Chip, ChipRow, EmptyState, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { formatRecord, summarize } from '@/lib/analytics';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
+import { versionName } from '@/lib/versions';
 
 export default function DeckMatchesScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -34,7 +35,7 @@ export default function DeckMatchesScreen() {
       <ChipRow>
         <Chip label="All versions" selected={versionId === null} onPress={() => setVersionId(null)} />
         {data.versions.map((v) => (
-          <Chip key={v.id} label={`v${v.version_number}`} selected={versionId === v.id} onPress={() => setVersionId(v.id)} />
+          <Chip key={v.id} label={versionName(v)} selected={versionId === v.id} onPress={() => setVersionId(v.id)} />
         ))}
       </ChipRow>
       <Text muted style={styles.caption}>

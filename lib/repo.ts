@@ -1,4 +1,5 @@
 import { DECK_OPTIONS } from './deckOptions';
+import { nextVersionNumber, type VersionKind, type VersionNumber } from './versions';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { emitChange } from './changes';
@@ -47,8 +48,9 @@ export async function listDecks(db: SQLiteDatabase): Promise<DeckSummary[]> {
       (SELECT COUNT(*) FROM matches m WHERE m.deck_id = d.id AND m.game_wins > m.game_losses) AS match_wins,
       (SELECT COUNT(*) FROM matches m WHERE m.deck_id = d.id AND m.game_losses > m.game_wins) AS match_losses,
       (SELECT COUNT(*) FROM matches m WHERE m.deck_id = d.id AND m.game_wins = m.game_losses) AS match_draws,
-      (SELECT v.version_number FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC LIMIT 1) AS latest_version_number,
-      (SELECT v.label FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC LIMIT 1) AS latest_version_label
+      (SELECT v.version_number FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_version_number,
+      (SELECT v.minor_number FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_minor_number,
+      (SELECT v.label FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_version_label
     FROM decks d
     ORDER BY d.name COLLATE NOCASE ASC
   `);
@@ -58,20 +60,26 @@ export async function getDeck(db: SQLiteDatabase, id: number): Promise<Deck | nu
   return db.getFirstAsync<Deck>('SELECT * FROM decks WHERE id = ?', id);
 }
 
-export async function createDeck(db: SQLiteDatabase, input: DeckInput): Promise<number> {
+/** Creates a deck and, when given, its first version (always v1) in one transaction. */
+export async function createDeck(db: SQLiteDatabase, input: DeckInput, firstVersion?: VersionInput): Promise<number> {
   const now = nowIso();
-  const result = await db.runAsync(
-    'INSERT INTO decks (uid, name, format, archetype, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    newUid(),
-    clean(input.name),
-    clean(input.format),
-    clean(input.archetype),
-    clean(input.notes),
-    now,
-    now
-  );
+  let deckId = 0;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      'INSERT INTO decks (uid, name, format, archetype, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      newUid(),
+      clean(input.name),
+      clean(input.format),
+      clean(input.archetype),
+      clean(input.notes),
+      now,
+      now
+    );
+    deckId = result.lastInsertRowId;
+    if (firstVersion) await insertVersion(db, deckId, firstVersion, {});
+  });
   emitChange('local');
-  return result.lastInsertRowId;
+  return deckId;
 }
 
 export async function updateDeck(db: SQLiteDatabase, id: number, input: DeckInput): Promise<void> {
@@ -120,7 +128,7 @@ export async function listVersions(db: SQLiteDatabase, deckId: number): Promise<
       (SELECT COUNT(*) FROM sideboard_guide_entries g WHERE g.version_id = v.id) AS guide_count
     FROM deck_versions v
     WHERE v.deck_id = ?
-    ORDER BY v.version_number DESC
+    ORDER BY v.version_number DESC, v.minor_number DESC
   `,
     deckId
   );
@@ -132,7 +140,7 @@ export async function getVersion(db: SQLiteDatabase, id: number): Promise<DeckVe
 
 export async function getLatestVersion(db: SQLiteDatabase, deckId: number): Promise<DeckVersion | null> {
   return db.getFirstAsync<DeckVersion>(
-    'SELECT * FROM deck_versions WHERE deck_id = ? ORDER BY version_number DESC LIMIT 1',
+    'SELECT * FROM deck_versions WHERE deck_id = ? ORDER BY version_number DESC, minor_number DESC LIMIT 1',
     deckId
   );
 }
@@ -141,20 +149,36 @@ export async function createVersion(
   db: SQLiteDatabase,
   deckId: number,
   input: VersionInput,
-  options: { copyGuideFromVersionId?: number | null } = {}
+  options: { kind?: VersionKind; copyGuideFromVersionId?: number | null } = {}
 ): Promise<number> {
   let newId = 0;
-  const now = nowIso();
   await db.withTransactionAsync(async () => {
-    const row = await db.getFirstAsync<{ next: number }>(
-      'SELECT COALESCE(MAX(version_number), 0) + 1 AS next FROM deck_versions WHERE deck_id = ?',
+    newId = await insertVersion(db, deckId, input, options);
+  });
+  emitChange('local');
+  return newId;
+}
+
+/** Inserts a version numbered after the deck's current highest. Call inside a transaction. */
+async function insertVersion(
+  db: SQLiteDatabase,
+  deckId: number,
+  input: VersionInput,
+  options: { kind?: VersionKind; copyGuideFromVersionId?: number | null }
+): Promise<number> {
+  const now = nowIso();
+  {
+    const existing = await db.getAllAsync<VersionNumber>(
+      'SELECT version_number, minor_number FROM deck_versions WHERE deck_id = ?',
       deckId
     );
+    const next = nextVersionNumber(existing, options.kind ?? 'major');
     const result = await db.runAsync(
-      'INSERT INTO deck_versions (uid, deck_id, version_number, label, moxfield_url, decklist, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO deck_versions (uid, deck_id, version_number, minor_number, label, moxfield_url, decklist, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       newUid(),
       deckId,
-      row?.next ?? 1,
+      next.version_number,
+      next.minor_number,
       clean(input.label),
       clean(input.moxfield_url),
       input.decklist.trim(),
@@ -162,7 +186,7 @@ export async function createVersion(
       now,
       now
     );
-    newId = result.lastInsertRowId;
+    const newId = result.lastInsertRowId;
     if (options.copyGuideFromVersionId) {
       await db.runAsync(
         `INSERT INTO sideboard_guide_entries (uid, version_id, opponent_deck, cards_in, cards_out, notes, created_at, updated_at)
@@ -174,9 +198,8 @@ export async function createVersion(
         options.copyGuideFromVersionId
       );
     }
-  });
-  emitChange('local');
-  return newId;
+    return newId;
+  }
 }
 
 export async function updateVersion(db: SQLiteDatabase, id: number, input: VersionInput): Promise<void> {
@@ -242,12 +265,12 @@ export async function listGuideEntriesForOpponentDeck(
 ): Promise<SideboardGuideEntryWithContext[]> {
   return db.getAllAsync<SideboardGuideEntryWithContext>(
     `
-    SELECT g.*, d.id AS deck_id, d.name AS deck_name, v.version_number, v.label AS version_label
+    SELECT g.*, d.id AS deck_id, d.name AS deck_name, v.version_number, v.minor_number, v.label AS version_label
     FROM sideboard_guide_entries g
     JOIN deck_versions v ON v.id = g.version_id
     JOIN decks d ON d.id = v.deck_id
     WHERE g.opponent_deck = ? COLLATE NOCASE
-    ORDER BY d.name COLLATE NOCASE ASC, v.version_number DESC
+    ORDER BY d.name COLLATE NOCASE ASC, v.version_number DESC, v.minor_number DESC
   `,
     clean(opponentDeck)
   );
@@ -294,7 +317,7 @@ export async function deleteGuideEntry(db: SQLiteDatabase, id: number): Promise<
 // ---------------------------------------------------------------------------
 
 const MATCH_SELECT = `
-  SELECT m.*, d.name AS deck_name, v.version_number, v.label AS version_label
+  SELECT m.*, d.name AS deck_name, v.version_number, v.minor_number, v.label AS version_label
   FROM matches m
   JOIN decks d ON d.id = m.deck_id
   JOIN deck_versions v ON v.id = m.version_id

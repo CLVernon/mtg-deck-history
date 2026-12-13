@@ -7,6 +7,7 @@ import { Button, EmptyState, IconButton, ListItem, Loading, Screen } from '@/com
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { formatRate } from '@/lib/analytics';
 import { listDecks } from '@/lib/repo';
+import { versionTitle } from '@/lib/versions';
 
 export default function DecksScreen() {
   const router = useRouter();
@@ -40,7 +41,11 @@ export default function DecksScreen() {
             const version =
               d.latest_version_number === null
                 ? 'No versions yet'
-                : `v${d.latest_version_number}${d.latest_version_label ? ` · ${d.latest_version_label}` : ''}`;
+                : versionTitle({
+                    version_number: d.latest_version_number,
+                    minor_number: d.latest_minor_number ?? 0,
+                    label: d.latest_version_label,
+                  });
             return (
               <ListItem
                 key={d.id}

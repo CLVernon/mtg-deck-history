@@ -19,12 +19,14 @@ export default function NewDeckScreen() {
 
   return (
     <Screen>
-      <Text muted>Add a deck, then create its first version with a Moxfield link.</Text>
+      <Text muted>Add a deck and its starting list. Log matches against it and add versions as the list changes.</Text>
       <DeckForm
         submitLabel="Create deck"
         suggestions={suggestions}
-        onSubmit={async (input) => {
-          const id = await createDeck(db, input);
+        withFirstVersion
+        showNotes={false}
+        onSubmit={async (input, firstVersion) => {
+          const id = await createDeck(db, input, firstVersion ?? undefined);
           router.dismiss();
           router.push({ pathname: '/deck/[deckId]', params: { deckId: id } });
         }}

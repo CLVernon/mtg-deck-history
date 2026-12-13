@@ -1,47 +1,48 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
 import { Text, useTheme } from '@/components/Themed';
-import { Button, Card, Field } from '@/components/ui';
-import { countCards, isValidHttpUrl, normalizeDeckUrl, parseDecklist } from '@/lib/links';
+import { Button, Card, Chip, ChipRow } from '@/components/ui';
+import { isValidHttpUrl, normalizeDeckUrl } from '@/lib/links';
 import type { VersionInput } from '@/lib/types';
+import { nextVersionNumber, versionName, type VersionKind, type VersionNumber } from '@/lib/versions';
+
+import { VersionFields, emptyVersionDraft } from './VersionFields';
 
 export function VersionForm({
   initial,
-  nextVersionNumber,
+  existingVersions,
   previousVersionLabel,
   onSubmit,
   submitLabel,
 }: {
   initial?: VersionInput;
-  nextVersionNumber?: number;
+  /** For a new version: the deck's current versions, used to offer major vs minor numbering. */
+  existingVersions?: VersionNumber[];
   /** When set, offers to copy the previous version's sideboard guide. */
   previousVersionLabel?: string | null;
-  onSubmit: (input: VersionInput, options: { copyGuide: boolean }) => Promise<void>;
+  onSubmit: (input: VersionInput, options: { copyGuide: boolean; kind: VersionKind }) => Promise<void>;
   submitLabel: string;
 }) {
   const theme = useTheme();
-  const [label, setLabel] = useState(initial?.label ?? '');
-  const [url, setUrl] = useState(initial?.moxfield_url ?? '');
-  const [decklist, setDecklist] = useState(initial?.decklist ?? '');
-  const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [draft, setDraft] = useState<VersionInput>(initial ?? emptyVersionDraft());
+  const [kind, setKind] = useState<VersionKind>('minor');
   const [copyGuide, setCopyGuide] = useState(true);
   const [saving, setSaving] = useState(false);
   const [urlError, setUrlError] = useState<string | undefined>();
 
-  const parsed = useMemo(() => parseDecklist(decklist), [decklist]);
-  const mainCount = countCards(parsed.main);
-  const sideCount = countCards(parsed.sideboard);
+  const isFirst = existingVersions !== undefined && existingVersions.length === 0;
+  const preview = existingVersions ? nextVersionNumber(existingVersions, kind) : null;
 
   const submit = async () => {
-    const normalized = normalizeDeckUrl(url);
+    const normalized = normalizeDeckUrl(draft.moxfield_url);
     if (normalized !== '' && !isValidHttpUrl(normalized)) {
       setUrlError('That does not look like a link.');
       return;
     }
     setSaving(true);
     try {
-      await onSubmit({ label, moxfield_url: normalized, decklist, notes }, { copyGuide });
+      await onSubmit({ ...draft, moxfield_url: normalized }, { copyGuide, kind });
     } finally {
       setSaving(false);
     }
@@ -49,49 +50,42 @@ export function VersionForm({
 
   return (
     <Card>
-      {nextVersionNumber ? (
+      {existingVersions && !isFirst ? (
+        <View style={styles.kind}>
+          <Text style={styles.kindLabel} muted>
+            Change
+          </Text>
+          <ChipRow>
+            <Chip
+              label={`Minor · ${versionName(nextVersionNumber(existingVersions, 'minor'))}`}
+              selected={kind === 'minor'}
+              onPress={() => setKind('minor')}
+            />
+            <Chip
+              label={`Major · ${versionName(nextVersionNumber(existingVersions, 'major'))}`}
+              selected={kind === 'major'}
+              onPress={() => setKind('major')}
+            />
+          </ChipRow>
+          <Text muted style={styles.kindHint}>
+            {kind === 'minor' ? 'A few card swaps or sideboard tweaks.' : 'A new build or a significant overhaul.'}
+          </Text>
+        </View>
+      ) : null}
+      {preview ? (
         <Text muted style={styles.versionNumber}>
-          This will be version {nextVersionNumber}
+          This will be {versionName(preview)}
         </Text>
       ) : null}
-      <Field
-        label="Label"
-        value={label}
-        onChangeText={setLabel}
-        placeholder="e.g. Post-ban update, +2 Wear // Tear"
-        hint="A short name for what changed in this version."
-        autoFocus={!initial}
-      />
-      <Field
-        label="Deck list link"
-        value={url}
-        onChangeText={(v) => {
-          setUrl(v);
+      <VersionFields
+        value={draft}
+        onChange={(next) => {
+          setDraft(next);
           setUrlError(undefined);
         }}
-        placeholder="https://moxfield.com/decks/…"
-        hint="Moxfield, Archidekt, or any other deck builder link."
-        error={urlError}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
+        urlError={urlError}
+        autoFocusLabel={!initial}
       />
-      <Field
-        label="Deck list (optional)"
-        value={decklist}
-        onChangeText={setDecklist}
-        placeholder={'4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Wear // Tear'}
-        hint={
-          decklist.trim() === ''
-            ? 'Paste a text export so the list is viewable offline.'
-            : `${mainCount} main deck · ${sideCount} sideboard`
-        }
-        multiline
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.decklist}
-      />
-      <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Why these changes?" multiline />
       {previousVersionLabel !== undefined ? (
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
@@ -116,8 +110,10 @@ export function VersionForm({
 }
 
 const styles = StyleSheet.create({
+  kind: { gap: 6 },
+  kindLabel: { fontSize: 13, fontWeight: '500' },
+  kindHint: { fontSize: 12 },
   versionNumber: { fontSize: 13 },
-  decklist: { minHeight: 140, fontFamily: 'SpaceMono', fontSize: 13 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   switchLabel: { fontSize: 15, fontWeight: '500' },
   switchHint: { fontSize: 12 },

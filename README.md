@@ -10,10 +10,12 @@ Everything is stored on the device; no account or server is required.
 - **Decks** – the top level. Each deck has a name, format and archetype
   (both offered from a built-in list plus anything you have used before) and
   notes.
-- **Version history** – each deck has numbered versions. A version holds a
-  Moxfield (or any other deck builder) link, an optional pasted text deck list,
-  a label such as "post-ban update", and notes. There is no deck builder on
-  purpose; link to the tool you already use.
+- **Version history** – a deck is created together with its starting list
+  (v1). Each later version is a *minor* change (v1 → v1.1 → v1.2, a few card
+  swaps) or a *major* one (→ v2, a new build). A version holds a Moxfield (or
+  any other deck builder) link, an optional pasted text deck list, a label
+  such as "post-ban update", and notes. There is no deck builder on purpose;
+  link to the tool you already use.
 - **Sideboard guide per version** – one plan per opponent deck with cards in,
   cards out and notes. Creating a new version can copy the previous version's
   guide as a starting point.
@@ -59,7 +61,7 @@ result differs from either side, writes it back locally and pushes it:
 - a row deleted on one side is deleted on the other, unless it was edited
   after the deletion, in which case the edit wins;
 - two versions of the same deck created separately with the same number are
-  renumbered so both are kept.
+  kept: the later one becomes the next point release (v2 and v2 → v2 and v2.1).
 
 Pushes use the file's blob sha, so two devices pushing at the same moment
 cannot overwrite each other; the loser re-merges and pushes again. If
@@ -90,6 +92,7 @@ lib/syncStore.ts           Sync settings and last-synced state (token in SecureS
 lib/changes.ts             In-app change events that trigger sync and screen reloads
 lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
+lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```
@@ -134,7 +137,7 @@ and, if GitHub sync is connected, in the private repository you choose.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, merge)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, merge, versions)
 npm run check       # all three
 ```
 

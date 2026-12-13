@@ -8,6 +8,7 @@ import { Card, Chip, ChipRow, EmptyState, Loading, Screen, SectionTitle } from '
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { currentStreak, groupBy, summarize } from '@/lib/analytics';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
+import { versionName, versionTitle } from '@/lib/versions';
 
 export default function DeckAnalyticsScreen() {
   const { deckId, version } = useLocalSearchParams<{ deckId: string; version?: string }>();
@@ -41,7 +42,7 @@ export default function DeckAnalyticsScreen() {
       groupBy(
         data?.matches ?? [],
         (m) => String(m.version_id),
-        (m) => `v${m.version_number}${m.version_label ? ` · ${m.version_label}` : ''}`
+        (m) => versionTitle({ ...m, label: m.version_label })
       ).sort((a, b) => Number(b.key) - Number(a.key)),
     [data]
   );
@@ -50,7 +51,7 @@ export default function DeckAnalyticsScreen() {
   if (loading || !data) return <Loading />;
 
   const selectedVersion = data.versions.find((v) => v.id === versionId);
-  const scope = selectedVersion ? `v${selectedVersion.version_number}` : 'all versions';
+  const scope = selectedVersion ? versionName(selectedVersion) : 'all versions';
 
   return (
     <Screen>
@@ -60,7 +61,7 @@ export default function DeckAnalyticsScreen() {
         {data.versions.map((v) => (
           <Chip
             key={v.id}
-            label={`v${v.version_number}${v.label ? ` · ${v.label}` : ''}`}
+            label={versionTitle(v)}
             selected={versionId === v.id}
             onPress={() => setVersionId(v.id)}
           />

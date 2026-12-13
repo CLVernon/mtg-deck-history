@@ -9,6 +9,7 @@ import { Card, EmptyState, ListItem, Loading, Screen, SectionTitle } from '@/com
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { groupBy, summarize } from '@/lib/analytics';
 import { listGuideEntriesForOpponentDeck, listMatchesForOpponentDeck } from '@/lib/repo';
+import { versionName, versionTitle } from '@/lib/versions';
 
 export default function OpponentDeckScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -27,7 +28,7 @@ export default function OpponentDeckScreen() {
   const record = useMemo(() => summarize(matches), [matches]);
   const byMyDeck = useMemo(() => groupBy(matches, (m) => m.deck_name), [matches]);
   const byMyVersion = useMemo(
-    () => groupBy(matches, (m) => `${m.deck_id}:${m.version_id}`, (m) => `${m.deck_name} v${m.version_number}`),
+    () => groupBy(matches, (m) => `${m.deck_id}:${m.version_id}`, (m) => `${m.deck_name} ${versionName(m)}`),
     [matches]
   );
   const byPlayer = useMemo(
@@ -94,7 +95,7 @@ export default function OpponentDeckScreen() {
             {data.plans.map((p) => (
               <ListItem
                 key={p.id}
-                title={`${p.deck_name} v${p.version_number}${p.version_label ? ` · ${p.version_label}` : ''}`}
+                title={`${p.deck_name} ${versionTitle({ ...p, label: p.version_label })}`}
                 subtitle={[p.cards_in, p.cards_out].filter((s) => s.trim() !== '').join('\n') || p.notes || 'No cards listed'}
                 onPress={() =>
                   router.push({

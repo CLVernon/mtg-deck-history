@@ -96,4 +96,34 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync("ALTER TABLE decks ADD COLUMN archetype TEXT NOT NULL DEFAULT ''");
     await db.execAsync('PRAGMA user_version = 4');
   }
+  if (current < 5) {
+    // Minor versions (v1.1): the old UNIQUE (deck_id, version_number) has to go,
+    // which in SQLite means rebuilding the table. Foreign keys are switched off
+    // so dropping the old table does not cascade into matches and guides.
+    await db.execAsync('PRAGMA foreign_keys = OFF;');
+    await db.execAsync(`
+      CREATE TABLE deck_versions_v5 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+        version_number INTEGER NOT NULL,
+        minor_number INTEGER NOT NULL DEFAULT 0,
+        label TEXT NOT NULL DEFAULT '',
+        moxfield_url TEXT NOT NULL DEFAULT '',
+        decklist TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        uid TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT '',
+        UNIQUE (deck_id, version_number, minor_number)
+      );
+      INSERT INTO deck_versions_v5 (id, deck_id, version_number, minor_number, label, moxfield_url, decklist, notes, created_at, uid, updated_at)
+        SELECT id, deck_id, version_number, 0, label, moxfield_url, decklist, notes, created_at, uid, updated_at FROM deck_versions;
+      DROP TABLE deck_versions;
+      ALTER TABLE deck_versions_v5 RENAME TO deck_versions;
+      CREATE INDEX IF NOT EXISTS idx_versions_deck ON deck_versions(deck_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_deck_versions_uid ON deck_versions(uid);
+    `);
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await db.execAsync('PRAGMA user_version = 5');
+  }
 }

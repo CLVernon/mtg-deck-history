@@ -5,6 +5,7 @@ import { VersionForm } from '@/components/forms/VersionForm';
 import { Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { createVersion, listVersions } from '@/lib/repo';
+import { versionName } from '@/lib/versions';
 
 export default function NewVersionScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -15,16 +16,17 @@ export default function NewVersionScreen() {
 
   if (!versions) return <Loading />;
   const previous = versions[0] ?? null;
-  const previousLabel = previous && previous.guide_count > 0 ? `v${previous.version_number}` : null;
+  const previousLabel = previous && previous.guide_count > 0 ? versionName(previous) : null;
 
   return (
     <Screen>
       <VersionForm
         submitLabel="Create version"
-        nextVersionNumber={(previous?.version_number ?? 0) + 1}
+        existingVersions={versions}
         previousVersionLabel={previous ? previousLabel : undefined}
-        onSubmit={async (input, { copyGuide }) => {
+        onSubmit={async (input, { copyGuide, kind }) => {
           const newId = await createVersion(db, id, input, {
+            kind,
             copyGuideFromVersionId: copyGuide && previousLabel ? previous!.id : null,
           });
           router.dismiss();

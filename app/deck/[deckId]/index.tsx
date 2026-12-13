@@ -9,6 +9,7 @@ import { Button, Card, EmptyState, IconButton, ListItem, Loading, Row, Screen, S
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { summarize } from '@/lib/analytics';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
+import { versionTitle } from '@/lib/versions';
 
 export default function DeckScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -97,7 +98,7 @@ export default function DeckScreen() {
           {versions.map((v) => (
             <ListItem
               key={v.id}
-              title={`v${v.version_number}${v.label ? ` · ${v.label}` : ''}`}
+              title={versionTitle(v)}
               subtitle={[
                 v.id === latest.id ? 'Current' : null,
                 `${v.match_count} ${v.match_count === 1 ? 'match' : 'matches'}`,

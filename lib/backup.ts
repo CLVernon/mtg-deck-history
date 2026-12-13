@@ -21,6 +21,7 @@ export type BackupVersion = {
   uid: string;
   deck_uid: string;
   version_number: number;
+  minor_number: number;
   label: string;
   moxfield_url: string;
   decklist: string;
@@ -75,7 +76,7 @@ export async function exportBackup(db: SQLiteDatabase): Promise<Backup> {
   const [decks, deck_versions, sideboard_guide_entries, matches, tombstones] = await Promise.all([
     db.getAllAsync<BackupDeck>('SELECT uid, name, format, archetype, notes, created_at, updated_at FROM decks ORDER BY id'),
     db.getAllAsync<BackupVersion>(
-      `SELECT v.uid, d.uid AS deck_uid, v.version_number, v.label, v.moxfield_url, v.decklist, v.notes, v.created_at, v.updated_at
+      `SELECT v.uid, d.uid AS deck_uid, v.version_number, v.minor_number, v.label, v.moxfield_url, v.decklist, v.notes, v.created_at, v.updated_at
        FROM deck_versions v JOIN decks d ON d.id = v.deck_id ORDER BY v.id`
     ),
     db.getAllAsync<BackupGuideEntry>(
@@ -256,6 +257,7 @@ function parseVersion(raw: unknown, legacy: boolean, ref: RefFn): BackupVersion 
     uid: uidOf(raw, legacy, 'version', 'A version'),
     deck_uid: ref(raw, 'deck_uid', 'A version'),
     version_number: int(raw, 'version_number', 'A version'),
+    minor_number: isInt(raw.minor_number) ? raw.minor_number : 0,
     label: str(raw, 'label'),
     moxfield_url: str(raw, 'moxfield_url'),
     decklist: str(raw, 'decklist'),
@@ -353,11 +355,12 @@ export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<
     const newVersionIds = new Map<string, number>();
     for (const v of backup.deck_versions) {
       const r = await db.runAsync(
-        'INSERT INTO deck_versions (id, uid, deck_id, version_number, label, moxfield_url, decklist, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO deck_versions (id, uid, deck_id, version_number, minor_number, label, moxfield_url, decklist, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         versionIds.get(v.uid) ?? null,
         v.uid,
         newDeckIds.get(v.deck_uid)!,
         v.version_number,
+        v.minor_number,
         v.label,
         v.moxfield_url,
         v.decklist,

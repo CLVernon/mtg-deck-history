@@ -10,6 +10,7 @@ import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { summarize } from '@/lib/analytics';
 import { countCards, deckLinkLabel, parseDecklist } from '@/lib/links';
 import { getVersion, listGuideEntries, listMatchesForDeck } from '@/lib/repo';
+import { versionTitle } from '@/lib/versions';
 
 export default function VersionScreen() {
   const { deckId, versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
@@ -36,7 +37,7 @@ export default function VersionScreen() {
   const { version, guide, matches } = data;
   if (!version) return <EmptyState title="Version not found" />;
 
-  const title = `v${version.version_number}${version.label ? ` · ${version.label}` : ''}`;
+  const title = versionTitle(version);
 
   return (
     <Screen>

@@ -6,6 +6,7 @@ import { Text, useTheme } from './Themed';
 
 import { matchOutcome } from '@/lib/analytics';
 import type { MatchWithContext } from '@/lib/types';
+import { versionTitle } from '@/lib/versions';
 
 export type MatchRowMode = 'deck' | 'player' | 'opponentDeck' | 'full';
 
@@ -18,7 +19,7 @@ export function MatchRow({ match, mode = 'deck' }: { match: MatchWithContext; mo
   const router = useRouter();
   const outcome = matchOutcome(match);
   const games = `${match.game_wins}-${match.game_losses}${match.game_draws ? `-${match.game_draws}` : ''}`;
-  const version = `v${match.version_number}${match.version_label ? ` ${match.version_label}` : ''}`;
+  const version = versionTitle({ ...match, label: match.version_label }, ' ');
   const opponent = match.opponent_name || 'Unknown player';
   const oppDeck = match.opponent_deck || 'Unknown deck';
 

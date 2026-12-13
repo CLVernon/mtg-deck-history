@@ -5,6 +5,7 @@ import { Button, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { confirmAsync, notifyAsync } from '@/lib/confirm';
 import { deleteVersion, getVersion, updateVersion } from '@/lib/repo';
+import { versionName } from '@/lib/versions';
 
 export default function EditVersionScreen() {
   const { versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
@@ -17,7 +18,7 @@ export default function EditVersionScreen() {
 
   const confirmDelete = async () => {
     const confirmed = await confirmAsync(
-      `Delete version ${version.version_number}?`,
+      `Delete ${versionName(version)}?`,
       'Its sideboard guide is removed too.',
       'Delete'
     );

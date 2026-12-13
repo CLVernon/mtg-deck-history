@@ -20,12 +20,15 @@ export type DeckSummary = Deck & {
   match_losses: number;
   match_draws: number;
   latest_version_number: number | null;
+  latest_minor_number: number | null;
   latest_version_label: string | null;
 };
 
 export type DeckVersion = Synced & {
   deck_id: number;
+  /** Major number; shown as v2 or, with a minor number, v2.1. */
   version_number: number;
+  minor_number: number;
   label: string;
   moxfield_url: string;
   decklist: string;
@@ -49,6 +52,7 @@ export type SideboardGuideEntryWithContext = SideboardGuideEntry & {
   deck_id: number;
   deck_name: string;
   version_number: number;
+  minor_number: number;
   version_label: string;
 };
 
@@ -76,6 +80,7 @@ export type Tombstone = { uid: string; kind: TombstoneKind; deleted_at: string }
 export type MatchWithContext = Match & {
   deck_name: string;
   version_number: number;
+  minor_number: number;
   version_label: string;
 };
 

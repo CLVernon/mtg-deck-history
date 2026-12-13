@@ -6,7 +6,7 @@ export const valid = (): Backup => ({
   exported_at: '2026-12-13T10:00:00.000Z',
   decks: [{ uid: 'd1', name: 'Boros Energy', format: 'Modern', archetype: 'Aggro', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' }],
   deck_versions: [
-    { uid: 'v1', deck_uid: 'd1', version_number: 1, label: '', moxfield_url: '', decklist: '', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+    { uid: 'v1', deck_uid: 'd1', version_number: 1, minor_number: 0, label: '', moxfield_url: '', decklist: '', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
   ],
   sideboard_guide_entries: [
     { uid: 'g1', version_uid: 'v1', opponent_deck: 'Amulet Titan', cards_in: '+2 Wear // Tear', cards_out: '', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },

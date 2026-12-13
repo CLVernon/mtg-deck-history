@@ -40,11 +40,13 @@ describe('parseBackup', () => {
     assert.equal(parseBackup(JSON.stringify(raw)).matches[0].play_draw, '');
   });
 
-  it('defaults archetype for format 2 files written before it existed', () => {
+  it('defaults archetype and minor_number for format 2 files written before they existed', () => {
     const v = valid();
     const { archetype: _dropped, ...deck } = v.decks[0];
-    const b = parseBackup(JSON.stringify({ ...v, decks: [deck] }));
+    const { minor_number: _minor, ...version } = v.deck_versions[0];
+    const b = parseBackup(JSON.stringify({ ...v, decks: [deck], deck_versions: [version] }));
     assert.equal(b.decks[0].archetype, '');
+    assert.equal(b.deck_versions[0].minor_number, 0);
   });
 
   it('rejects non-JSON, other apps, and unknown formats', () => {

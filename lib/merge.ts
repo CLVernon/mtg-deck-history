@@ -96,35 +96,32 @@ function sortRows<T extends { uid: string; created_at: string }>(rows: T[]): T[]
   return [...rows].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.uid < b.uid ? -1 : 1));
 }
 
-function renumberDuplicates<T extends { uid: string; deck_uid: string; version_number: number; created_at: string; updated_at: string }>(
-  versions: T[],
-  now: string
-): T[] {
+function renumberDuplicates<
+  T extends { uid: string; deck_uid: string; version_number: number; minor_number: number; created_at: string; updated_at: string },
+>(versions: T[], now: string): T[] {
   const byDeck = new Map<string, T[]>();
   for (const v of versions) byDeck.set(v.deck_uid, [...(byDeck.get(v.deck_uid) ?? []), v]);
   const out: T[] = [];
   for (const group of byDeck.values()) {
-    const ordered = [...group].sort((a, b) =>
-      a.version_number !== b.version_number
-        ? a.version_number - b.version_number
-        : a.created_at < b.created_at
-          ? -1
-          : a.created_at > b.created_at
-            ? 1
-            : a.uid < b.uid
-              ? -1
-              : 1
+    const ordered = [...group].sort(
+      (a, b) =>
+        a.version_number - b.version_number ||
+        a.minor_number - b.minor_number ||
+        (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.uid < b.uid ? -1 : 1)
     );
-    const used = new Set<number>();
-    let max = 0;
+    const used = new Set<string>();
+    const maxMinor = new Map<number, number>();
     for (const v of ordered) {
-      if (used.has(v.version_number)) {
-        max += 1;
-        out.push({ ...v, version_number: max, updated_at: now });
-        used.add(max);
+      const key = `${v.version_number}.${v.minor_number}`;
+      if (used.has(key)) {
+        // Two devices numbered a version the same way; the later one becomes the next point release.
+        const minor = (maxMinor.get(v.version_number) ?? 0) + 1;
+        out.push({ ...v, minor_number: minor, updated_at: now });
+        used.add(`${v.version_number}.${minor}`);
+        maxMinor.set(v.version_number, minor);
       } else {
-        used.add(v.version_number);
-        max = Math.max(max, v.version_number);
+        used.add(key);
+        maxMinor.set(v.version_number, Math.max(maxMinor.get(v.version_number) ?? 0, v.minor_number));
         out.push(v);
       }
     }
