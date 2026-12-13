@@ -67,6 +67,7 @@ with the other outright.
 ## Project layout
 
 ```
+app.config.ts              Adds the optional web base path to app.json
 app/                       Expo Router screens (file = route)
   (tabs)/                  Decks · Players · Opponent decks
   deck/[deckId]/           Deck overview, edit, matches, analytics
@@ -108,6 +109,22 @@ npx eas-cli@latest build --platform android
 The app also runs on the web (`npx expo start --web`) using SQLite compiled to
 WebAssembly; `metro.config.js` contains the required `.wasm` asset and
 cross-origin isolation header settings.
+
+### GitHub Pages
+
+`.github/workflows/deploy-pages.yml` builds the web app and publishes it to
+GitHub Pages on every push to `main`. One-time setup: in the repository's
+**Settings → Pages**, set *Source* to **GitHub Actions**. The site is then
+served at `https://<owner>.github.io/<repo>/`.
+
+The workflow sets `EXPO_WEB_BASE_URL=/<repo>` so bundle and asset URLs carry
+the project-site prefix (`app.config.ts` turns it into Expo's
+`experiments.baseUrl`); leave it unset for local development or a site served
+from a domain root. The web output is `single` (one `index.html`, copied to
+`404.html`) so that refreshing or deep-linking to any route loads the app.
+
+The Pages site only hosts the app code. Data stays in the browser's own storage
+and, if GitHub sync is connected, in the private repository you choose.
 
 ## Checks
 
