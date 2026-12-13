@@ -4,16 +4,27 @@ import { DeckForm } from '@/components/forms/DeckForm';
 import { Button, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { confirmAsync } from '@/lib/confirm';
-import { deleteDeck, getDeck, updateDeck } from '@/lib/repo';
+import { deleteDeck, getDeck, listDeckSuggestions, updateDeck } from '@/lib/repo';
 
 export default function EditDeckScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
   const id = Number(deckId);
   const db = useSQLiteContext();
   const router = useRouter();
-  const { data: deck } = useFocusedQuery((db) => getDeck(db, id), [id]);
+  const { data } = useFocusedQuery(
+    async (db) => {
+      const [deck, format, archetype] = await Promise.all([
+        getDeck(db, id),
+        listDeckSuggestions(db, 'format'),
+        listDeckSuggestions(db, 'archetype'),
+      ]);
+      return { deck, suggestions: { format, archetype } };
+    },
+    [id]
+  );
 
-  if (!deck) return <Loading />;
+  if (!data?.deck) return <Loading />;
+  const { deck } = data;
 
   const confirmDelete = async () => {
     const ok = await confirmAsync(
@@ -31,6 +42,7 @@ export default function EditDeckScreen() {
     <Screen>
       <DeckForm
         initial={deck}
+        suggestions={data.suggestions}
         submitLabel="Save changes"
         onSubmit={async (input) => {
           await updateDeck(db, id, input);

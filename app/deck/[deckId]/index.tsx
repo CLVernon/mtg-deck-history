@@ -45,9 +45,9 @@ export default function DeckScreen() {
           ),
         }}
       />
-      {deck.format || deck.notes ? (
+      {deck.format || deck.archetype || deck.notes ? (
         <View style={{ gap: 2 }}>
-          {deck.format ? <Text muted>{deck.format}</Text> : null}
+          {deck.format || deck.archetype ? <Text muted>{[deck.format, deck.archetype].filter(Boolean).join(' · ')}</Text> : null}
           {deck.notes ? <Text>{deck.notes}</Text> : null}
         </View>
       ) : null}

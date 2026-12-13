@@ -11,6 +11,7 @@ export type BackupDeck = {
   uid: string;
   name: string;
   format: string;
+  archetype: string;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -72,7 +73,7 @@ export const BACKUP_FORMAT = 2;
 
 export async function exportBackup(db: SQLiteDatabase): Promise<Backup> {
   const [decks, deck_versions, sideboard_guide_entries, matches, tombstones] = await Promise.all([
-    db.getAllAsync<BackupDeck>('SELECT uid, name, format, notes, created_at, updated_at FROM decks ORDER BY id'),
+    db.getAllAsync<BackupDeck>('SELECT uid, name, format, archetype, notes, created_at, updated_at FROM decks ORDER BY id'),
     db.getAllAsync<BackupVersion>(
       `SELECT v.uid, d.uid AS deck_uid, v.version_number, v.label, v.moxfield_url, v.decklist, v.notes, v.created_at, v.updated_at
        FROM deck_versions v JOIN decks d ON d.id = v.deck_id ORDER BY v.id`
@@ -243,6 +244,7 @@ function parseDeck(raw: unknown, legacy: boolean): BackupDeck {
     uid: uidOf(raw, legacy, 'deck', 'A deck'),
     name: str(raw, 'name'),
     format: str(raw, 'format'),
+    archetype: str(raw, 'archetype'),
     notes: str(raw, 'notes'),
     ...stamps(raw),
   };
@@ -336,11 +338,12 @@ export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<
     const newDeckIds = new Map<string, number>();
     for (const d of backup.decks) {
       const r = await db.runAsync(
-        'INSERT INTO decks (id, uid, name, format, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO decks (id, uid, name, format, archetype, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         deckIds.get(d.uid) ?? null,
         d.uid,
         d.name,
         d.format,
+        d.archetype,
         d.notes,
         d.created_at,
         d.updated_at

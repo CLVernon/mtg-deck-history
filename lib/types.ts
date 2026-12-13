@@ -9,6 +9,7 @@ export type Synced = {
 export type Deck = Synced & {
   name: string;
   format: string;
+  archetype: string;
   notes: string;
 };
 
@@ -78,7 +79,7 @@ export type MatchWithContext = Match & {
   version_label: string;
 };
 
-export type DeckInput = Pick<Deck, 'name' | 'format' | 'notes'>;
+export type DeckInput = Pick<Deck, 'name' | 'format' | 'archetype' | 'notes'>;
 export type VersionInput = Pick<DeckVersion, 'label' | 'moxfield_url' | 'decklist' | 'notes'>;
 export type GuideEntryInput = Pick<SideboardGuideEntry, 'opponent_deck' | 'cards_in' | 'cards_out' | 'notes'>;
 export type MatchInput = Pick<
@@ -97,3 +98,5 @@ export type MatchInput = Pick<
 >;
 
 export type SuggestionField = 'opponent_name' | 'event' | 'opponent_deck';
+/** Deck-level fields with autocomplete: previous entries plus the built-in list in lib/deckOptions.ts. */
+export type DeckSuggestionField = 'format' | 'archetype';

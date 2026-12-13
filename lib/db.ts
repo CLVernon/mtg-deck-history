@@ -92,4 +92,8 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     )`);
     await db.execAsync('PRAGMA user_version = 3');
   }
+  if (current < 4) {
+    await db.execAsync("ALTER TABLE decks ADD COLUMN archetype TEXT NOT NULL DEFAULT ''");
+    await db.execAsync('PRAGMA user_version = 4');
+  }
 }

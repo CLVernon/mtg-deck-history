@@ -45,7 +45,7 @@ export default function DecksScreen() {
               <ListItem
                 key={d.id}
                 title={d.name}
-                subtitle={[d.format || null, version].filter(Boolean).join(' · ')}
+                subtitle={[d.format || null, d.archetype || null, version].filter(Boolean).join(' · ')}
                 right={
                   <View style={styles.right}>
                     <Text style={styles.rate}>{formatRate(rate)}</Text>

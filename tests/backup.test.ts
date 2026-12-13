@@ -40,6 +40,13 @@ describe('parseBackup', () => {
     assert.equal(parseBackup(JSON.stringify(raw)).matches[0].play_draw, '');
   });
 
+  it('defaults archetype for format 2 files written before it existed', () => {
+    const v = valid();
+    const { archetype: _dropped, ...deck } = v.decks[0];
+    const b = parseBackup(JSON.stringify({ ...v, decks: [deck] }));
+    assert.equal(b.decks[0].archetype, '');
+  });
+
   it('rejects non-JSON, other apps, and unknown formats', () => {
     assert.throws(() => parseBackup('nope'), /not valid JSON/);
     assert.throws(() => parseBackup(JSON.stringify({ app: 'other' })), /not an MTG Deck History backup/);

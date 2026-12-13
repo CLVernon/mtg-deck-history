@@ -7,7 +7,9 @@ Everything is stored on the device; no account or server is required.
 
 ## What it does
 
-- **Decks** – the top level. Each deck has a name, format and notes.
+- **Decks** – the top level. Each deck has a name, format and archetype
+  (both offered from a built-in list plus anything you have used before) and
+  notes.
 - **Version history** – each deck has numbered versions. A version holds a
   Moxfield (or any other deck builder) link, an optional pasted text deck list,
   a label such as "post-ban update", and notes. There is no deck builder on
@@ -87,6 +89,7 @@ lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge +
 lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
 lib/changes.ts             In-app change events that trigger sync and screen reloads
 lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
+lib/deckOptions.ts         Built-in format and archetype choices for the deck form
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```

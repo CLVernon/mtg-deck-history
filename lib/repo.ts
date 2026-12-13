@@ -1,3 +1,4 @@
+import { DECK_OPTIONS } from './deckOptions';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { emitChange } from './changes';
@@ -13,6 +14,7 @@ import type {
   MatchWithContext,
   SideboardGuideEntry,
   SideboardGuideEntryWithContext,
+  DeckSuggestionField,
   SuggestionField,
   TombstoneKind,
   VersionInput,
@@ -59,10 +61,11 @@ export async function getDeck(db: SQLiteDatabase, id: number): Promise<Deck | nu
 export async function createDeck(db: SQLiteDatabase, input: DeckInput): Promise<number> {
   const now = nowIso();
   const result = await db.runAsync(
-    'INSERT INTO decks (uid, name, format, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO decks (uid, name, format, archetype, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     newUid(),
     clean(input.name),
     clean(input.format),
+    clean(input.archetype),
     clean(input.notes),
     now,
     now
@@ -73,9 +76,10 @@ export async function createDeck(db: SQLiteDatabase, input: DeckInput): Promise<
 
 export async function updateDeck(db: SQLiteDatabase, id: number, input: DeckInput): Promise<void> {
   await db.runAsync(
-    'UPDATE decks SET name = ?, format = ?, notes = ?, updated_at = ? WHERE id = ?',
+    'UPDATE decks SET name = ?, format = ?, archetype = ?, notes = ?, updated_at = ? WHERE id = ?',
     clean(input.name),
     clean(input.format),
+    clean(input.archetype),
     clean(input.notes),
     nowIso(),
     id
@@ -423,6 +427,25 @@ export async function listSuggestions(db: SQLiteDatabase, field: SuggestionField
         seen.add(r.value.toLowerCase());
         values.push(r.value);
       }
+    }
+  }
+  return values;
+}
+
+/**
+ * Values for a deck's format or archetype field: ones used by existing decks
+ * (most recently edited first) followed by the built-in list, without repeats.
+ */
+export async function listDeckSuggestions(db: SQLiteDatabase, field: DeckSuggestionField): Promise<string[]> {
+  const rows = await db.getAllAsync<{ value: string }>(
+    `SELECT ${field} AS value FROM decks WHERE ${field} <> '' GROUP BY ${field} COLLATE NOCASE ORDER BY MAX(updated_at) DESC`
+  );
+  const values = rows.map((r) => r.value);
+  const seen = new Set(values.map((v) => v.toLowerCase()));
+  for (const option of DECK_OPTIONS[field]) {
+    if (!seen.has(option.toLowerCase())) {
+      seen.add(option.toLowerCase());
+      values.push(option);
     }
   }
   return values;

@@ -4,7 +4,7 @@ export const valid = (): Backup => ({
   app: 'mtg-deck-history',
   format: 2,
   exported_at: '2026-12-13T10:00:00.000Z',
-  decks: [{ uid: 'd1', name: 'Boros Energy', format: 'Modern', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' }],
+  decks: [{ uid: 'd1', name: 'Boros Energy', format: 'Modern', archetype: 'Aggro', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' }],
   deck_versions: [
     { uid: 'v1', deck_uid: 'd1', version_number: 1, label: '', moxfield_url: '', decklist: '', notes: '', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
   ],
