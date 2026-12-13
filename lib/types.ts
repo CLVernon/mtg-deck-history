@@ -49,6 +49,9 @@ export type SideboardGuideEntryWithContext = SideboardGuideEntry & {
   version_label: string;
 };
 
+/** Who went first in game 1. Empty when not recorded. */
+export type PlayDraw = 'play' | 'draw' | '';
+
 export type Match = {
   id: number;
   deck_id: number;
@@ -59,6 +62,7 @@ export type Match = {
   game_wins: number;
   game_losses: number;
   game_draws: number;
+  play_draw: PlayDraw;
   notes: string;
   sideboarded: string;
   played_at: string;
@@ -83,6 +87,7 @@ export type MatchInput = Pick<
   | 'game_wins'
   | 'game_losses'
   | 'game_draws'
+  | 'play_draw'
   | 'notes'
   | 'sideboarded'
   | 'played_at'

@@ -10,6 +10,7 @@ import {
   isISODate,
   matchOutcome,
   matchWinRate,
+  playDrawSplit,
   recentForm,
   summarize,
   todayISODate,
@@ -140,5 +141,21 @@ describe('dates', () => {
 
   it('formats today in local time', () => {
     assert.equal(todayISODate(new Date(2026, 0, 5)), '2026-01-05');
+  });
+});
+
+describe('playDrawSplit', () => {
+  it('splits records by game 1 play/draw and counts unknowns', () => {
+    const split = playDrawSplit([
+      { ...m(2, 0, 0, '2026-01-01'), play_draw: 'play' },
+      { ...m(0, 2, 0, '2026-01-02'), play_draw: 'play' },
+      { ...m(2, 1, 0, '2026-01-03'), play_draw: 'draw' },
+      m(2, 1, 0, '2026-01-04'),
+    ]);
+    assert.equal(split.play.matches, 2);
+    assert.equal(split.play.matchWins, 1);
+    assert.equal(split.draw.matches, 1);
+    assert.equal(split.draw.matchWins, 1);
+    assert.equal(split.unknown, 1);
   });
 });

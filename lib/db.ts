@@ -71,4 +71,9 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync(SCHEMA_V1);
     await db.execAsync('PRAGMA user_version = 1');
   }
+  if (current < 2) {
+    // Game 1 play/draw: 'play', 'draw' or '' (not recorded).
+    await db.execAsync("ALTER TABLE matches ADD COLUMN play_draw TEXT NOT NULL DEFAULT ''");
+    await db.execAsync('PRAGMA user_version = 2');
+  }
 }

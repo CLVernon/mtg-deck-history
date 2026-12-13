@@ -9,6 +9,7 @@ import {
   formatRecord,
   gameWinRate,
   matchWinRate,
+  playDrawSplit,
   recentForm,
   type MatchLike,
   type Outcome,
@@ -85,6 +86,26 @@ export function RecentForm({ matches, count = 10 }: { matches: MatchLike[]; coun
       <Text muted style={styles.tileSub}>
         {form.length === 1 ? 'Last match' : `Last ${form.length} matches, oldest to newest`}
       </Text>
+    </Card>
+  );
+}
+
+/** Win rate when game 1 was on the play vs on the draw. Hidden until something is recorded. */
+export function PlayDrawCard({ matches }: { matches: MatchLike[] }) {
+  const split = playDrawSplit(matches);
+  if (split.play.matches + split.draw.matches === 0) return null;
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>Play vs draw</Text>
+      <View style={styles.barList}>
+        <RecordBar label="On the play" record={split.play} />
+        <RecordBar label="On the draw" record={split.draw} />
+      </View>
+      {split.unknown > 0 ? (
+        <Text muted style={styles.tileSub}>
+          {split.unknown} {split.unknown === 1 ? 'match' : 'matches'} without game 1 recorded
+        </Text>
+      ) : null}
     </Card>
   );
 }

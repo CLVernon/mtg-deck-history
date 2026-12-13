@@ -9,6 +9,7 @@ export type MatchLike = {
   game_draws: number;
   played_at: string;
   id?: number;
+  play_draw?: 'play' | 'draw' | '';
 };
 
 export type Outcome = 'W' | 'L' | 'D';
@@ -163,4 +164,17 @@ export function isISODate(value: string): boolean {
   const [y, m, d] = value.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+export type PlayDrawSplit = { play: Record; draw: Record; unknown: number };
+
+/** Record split by whether game 1 was on the play or the draw. */
+export function playDrawSplit(matches: MatchLike[]): PlayDrawSplit {
+  const result: PlayDrawSplit = { play: emptyRecord(), draw: emptyRecord(), unknown: 0 };
+  for (const m of matches) {
+    if (m.play_draw === 'play') result.play = addToRecord(result.play, m);
+    else if (m.play_draw === 'draw') result.draw = addToRecord(result.draw, m);
+    else result.unknown += 1;
+  }
+  return result;
 }

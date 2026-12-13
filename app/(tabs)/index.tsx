@@ -15,6 +15,9 @@ export default function DecksScreen() {
     <Screen>
       <Stack.Screen
         options={{
+          headerLeft: () => (
+            <IconButton icon="backup" label="Backup and transfer" onPress={() => router.push('/backup')} />
+          ),
           headerRight: () => (
             <IconButton icon="add" label="New deck" onPress={() => router.push('/deck/new')} />
           ),

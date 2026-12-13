@@ -288,8 +288,8 @@ export async function getMatch(db: SQLiteDatabase, id: number): Promise<MatchWit
 export async function createMatch(db: SQLiteDatabase, deckId: number, input: MatchInput): Promise<number> {
   const result = await db.runAsync(
     `INSERT INTO matches
-      (deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, notes, sideboarded, played_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, sideboarded, played_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     deckId,
     input.version_id,
     clean(input.opponent_name),
@@ -298,6 +298,7 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
     input.game_wins,
     input.game_losses,
     input.game_draws,
+    input.play_draw,
     input.notes.trim(),
     input.sideboarded.trim(),
     input.played_at
@@ -309,7 +310,7 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
   await db.runAsync(
     `UPDATE matches SET
       version_id = ?, opponent_name = ?, event = ?, opponent_deck = ?,
-      game_wins = ?, game_losses = ?, game_draws = ?, notes = ?, sideboarded = ?, played_at = ?
+      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, sideboarded = ?, played_at = ?
      WHERE id = ?`,
     input.version_id,
     clean(input.opponent_name),
@@ -318,6 +319,7 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
     input.game_wins,
     input.game_losses,
     input.game_draws,
+    input.play_draw,
     input.notes.trim(),
     input.sideboarded.trim(),
     input.played_at,

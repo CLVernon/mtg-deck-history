@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
+import { DateField } from '@/components/DateField';
 import { NumberStepper } from '@/components/NumberStepper';
 import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, Field } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
 import { findGuideEntry } from '@/lib/repo';
-import type { DeckVersion, MatchInput, SideboardGuideEntry } from '@/lib/types';
+import type { DeckVersion, MatchInput, PlayDraw, SideboardGuideEntry } from '@/lib/types';
 
 export type MatchSuggestions = {
   opponent_name: string[];
@@ -43,6 +44,7 @@ export function MatchForm({
   const [wins, setWins] = useState(initial?.game_wins ?? 0);
   const [losses, setLosses] = useState(initial?.game_losses ?? 0);
   const [draws, setDraws] = useState(initial?.game_draws ?? 0);
+  const [playDraw, setPlayDraw] = useState<PlayDraw>(initial?.play_draw ?? '');
   const [sideboarded, setSideboarded] = useState(initial?.sideboarded ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [guide, setGuide] = useState<SideboardGuideEntry | null>(null);
@@ -82,6 +84,7 @@ export function MatchForm({
         game_wins: wins,
         game_losses: losses,
         game_draws: draws,
+        play_draw: playDraw,
         sideboarded,
         notes,
       });
@@ -106,18 +109,17 @@ export function MatchForm({
             />
           ))}
         </ChipRow>
-        <Field
+        <DateField
           label="Date"
           value={playedAt}
-          onChangeText={(v) => {
+          onChange={(v) => {
             setPlayedAt(v);
             setDateError(undefined);
           }}
-          placeholder="YYYY-MM-DD"
-          error={dateError}
-          autoCapitalize="none"
-          autoCorrect={false}
         />
+        {dateError ? (
+          <Text style={[styles.error, { color: theme.bad }]}>{dateError}</Text>
+        ) : null}
         <AutocompleteInput
           label="Event"
           value={event}
@@ -154,6 +156,13 @@ export function MatchForm({
           <NumberStepper label="Losses" value={losses} onChange={setLosses} accent={theme.bad} />
           <NumberStepper label="Draws" value={draws} onChange={setDraws} />
         </View>
+        <Text muted style={styles.label}>
+          Game 1
+        </Text>
+        <ChipRow>
+          <Chip label="On the play" selected={playDraw === 'play'} onPress={() => setPlayDraw(playDraw === 'play' ? '' : 'play')} />
+          <Chip label="On the draw" selected={playDraw === 'draw'} onPress={() => setPlayDraw(playDraw === 'draw' ? '' : 'draw')} />
+        </ChipRow>
       </Card>
 
       <Card>
@@ -206,4 +215,5 @@ const styles = StyleSheet.create({
   guideBody: { fontSize: 14, fontFamily: 'SpaceMono' },
   guideNotes: { fontSize: 13 },
   notes: { minHeight: 120 },
+  error: { fontSize: 12 },
 });

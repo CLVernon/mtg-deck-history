@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MatchRow } from '@/components/MatchRow';
-import { RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
+import { PlayDrawCard, RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
 import { Card, EmptyState, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { groupBy, summarize } from '@/lib/analytics';
@@ -32,6 +32,7 @@ export default function PlayerScreen() {
         <>
           <RecordTiles record={record} />
           <RecentForm matches={matches} />
+          <PlayDrawCard matches={matches} />
 
           <SectionTitle>Their decks</SectionTitle>
           <Card>

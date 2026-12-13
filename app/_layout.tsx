@@ -70,6 +70,7 @@ function RootLayoutNav() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="deck/new" options={{ title: 'New deck', presentation: 'modal' }} />
+        <Stack.Screen name="backup" options={{ title: 'Backup & transfer' }} />
         <Stack.Screen name="deck/[deckId]/index" options={{ title: 'Deck' }} />
         <Stack.Screen name="deck/[deckId]/edit" options={{ title: 'Edit deck', presentation: 'modal' }} />
         <Stack.Screen name="deck/[deckId]/analytics" options={{ title: 'Analytics' }} />

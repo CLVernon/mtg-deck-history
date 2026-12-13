@@ -34,6 +34,7 @@ export function MatchRow({ match, mode = 'deck' }: { match: MatchWithContext; mo
     mode === 'deck' || mode === 'full' ? opponent : null,
     match.event || null,
     mode === 'deck' || mode === 'player' || mode === 'opponentDeck' ? version : null,
+    match.play_draw === 'play' ? 'on the play' : match.play_draw === 'draw' ? 'on the draw' : null,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -15,19 +15,25 @@ Everything is stored on the device; no account or server is required.
 - **Sideboard guide per version** – one plan per opponent deck with cards in,
   cards out and notes. Creating a new version can copy the previous version's
   guide as a starting point.
-- **Match results** – logged against a deck version with opponent name, event,
-  opponent deck, game wins / losses / draws, what was sideboarded, and free-form
-  notes. While logging, the sideboard plan for that version and opponent deck is
+- **Match results** – logged against a deck version with date (native date
+  picker), opponent name, event, opponent deck, game wins / losses / draws,
+  whether game 1 was on the play or the draw, what was sideboarded, and
+  free-form notes. While logging, the sideboard plan for that version and opponent deck is
   shown with a one-tap "Use this plan" button.
 - **Autocomplete** – event, opponent name and opponent deck fields suggest
   previous entries (most recently used first) so names stay consistent.
 - **Deck analytics** – match and game win rates, recent form, current streak,
-  and breakdowns by version, opponent deck, event and opponent. Filter to any
-  single version.
+  play vs draw, and breakdowns by version, opponent deck, event and opponent.
+  Filter to any single version.
 - **Player analytics** – record against each opponent, by their deck, by your
   deck, by event, with full match history.
 - **Opponent deck analytics** – record against each archetype, by your deck and
   deck version, by pilot, plus every sideboard plan you have written for it.
+
+- **Backup & transfer** (icon on the Decks tab) – export everything as one JSON
+  file and share it (AirDrop, iCloud Drive, Google Drive, email…), then import
+  it on another device. Import replaces that device's data after confirmation.
+  There is no cloud sync; each device holds its own copy.
 
 Win rates exclude draws. Match outcome is derived from game counts (more wins
 than losses is a match win).
@@ -47,6 +53,7 @@ hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
 lib/db.ts                  SQLite schema and migrations
 lib/repo.ts                All database reads and writes
 lib/analytics.ts           Pure win-rate / grouping / form helpers (unit tested)
+lib/backup.ts              JSON backup export, validation and import (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```
@@ -75,7 +82,7 @@ cross-origin isolation header settings.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, links)
+npm test            # node --test on lib/ (analytics, backup, links)
 npm run check       # all three
 ```
 

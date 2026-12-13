@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
+import { PlayDrawCard, RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
 import { Text } from '@/components/Themed';
 import { Card, Chip, ChipRow, EmptyState, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
@@ -73,6 +73,7 @@ export default function DeckAnalyticsScreen() {
         <>
           <RecordTiles record={record} />
           <RecentForm matches={filtered} />
+          <PlayDrawCard matches={filtered} />
           {streak && streak.length > 1 ? (
             <Text muted style={styles.caption}>
               Current streak: {streak.length} {streak.outcome === 'W' ? 'wins' : streak.outcome === 'L' ? 'losses' : 'draws'}{' '}
