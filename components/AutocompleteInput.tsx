@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type TextInputProps } from 'react-native';
 
 import { Text, useTheme } from './Themed';
-import { Field } from './ui';
+import { Field, useCardLift } from './ui';
 
 type Props = Omit<TextInputProps, 'value' | 'onChangeText'> & {
   label: string;
@@ -14,10 +14,15 @@ type Props = Omit<TextInputProps, 'value' | 'onChangeText'> & {
   maxSuggestions?: number;
 };
 
+const ROW_HEIGHT = 42;
+/** Rows visible before the list scrolls; keeps the overlay within reach of the keyboard. */
+const VISIBLE_ROWS = 5.5;
+
 /**
  * Text field that offers previous entries while typing. Suggestions are
  * ranked: prefix matches first, then substring matches, preserving the
- * most-recently-used order they arrive in.
+ * most-recently-used order they arrive in. The list floats over whatever is
+ * below the field instead of pushing it down.
  */
 export function AutocompleteInput({ value, onChangeText, suggestions, maxSuggestions = 6, ...fieldProps }: Props) {
   const theme = useTheme();
@@ -33,9 +38,11 @@ export function AutocompleteInput({ value, onChangeText, suggestions, maxSuggest
   }, [value, suggestions, maxSuggestions]);
 
   const showList = focused && matches.length > 0;
+  useCardLift(showList);
 
   return (
-    <View style={styles.wrapper}>
+    // zIndex lifts the open list above the fields that follow it (iOS orders siblings by zIndex).
+    <View style={[styles.wrapper, showList ? styles.wrapperOpen : null]}>
       <Field
         {...fieldProps}
         value={value}
@@ -45,22 +52,31 @@ export function AutocompleteInput({ value, onChangeText, suggestions, maxSuggest
         autoCorrect={false}
       />
       {showList ? (
-        <View style={[styles.list, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          {matches.map((s) => (
-            <Pressable
-              key={s}
-              accessibilityRole="button"
-              onPress={() => {
-                onChangeText(s);
-                setFocused(false);
-              }}
-              style={({ pressed }) => [
-                styles.item,
-                { borderColor: theme.border, backgroundColor: pressed ? theme.cardMuted : 'transparent' },
-              ]}>
-              <Text>{s}</Text>
-            </Pressable>
-          ))}
+        <View
+          style={[styles.list, { backgroundColor: theme.card, borderColor: theme.border, shadowColor: theme.text }]}
+          accessibilityRole="menu">
+          <ScrollView
+            style={{ maxHeight: ROW_HEIGHT * VISIBLE_ROWS }}
+            keyboardShouldPersistTaps="always"
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={matches.length > VISIBLE_ROWS}>
+            {matches.map((s, i) => (
+              <Pressable
+                key={s}
+                accessibilityRole="button"
+                onPress={() => {
+                  onChangeText(s);
+                  setFocused(false);
+                }}
+                style={({ pressed }) => [
+                  styles.item,
+                  i < matches.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.border } : null,
+                  { backgroundColor: pressed ? theme.cardMuted : 'transparent' },
+                ]}>
+                <Text numberOfLines={1}>{s}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
       ) : null}
     </View>
@@ -68,7 +84,22 @@ export function AutocompleteInput({ value, onChangeText, suggestions, maxSuggest
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: 4 },
-  list: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  item: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  wrapper: { position: 'relative' },
+  wrapperOpen: { zIndex: 1000, ...(Platform.OS === 'android' ? { elevation: 12 } : null) },
+  list: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    marginTop: 4,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    zIndex: 1000,
+    elevation: 12,
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  item: { height: ROW_HEIGHT, paddingHorizontal: 12, justifyContent: 'center' },
 });

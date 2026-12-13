@@ -1,5 +1,5 @@
 import { SymbolView } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   View as RNView,
@@ -49,12 +49,39 @@ export function Loading() {
   );
 }
 
+/**
+ * Lets a floating control inside a Card (such as an autocomplete list) raise
+ * the whole Card above its siblings while open. Every view is a stacking
+ * context on web and iOS orders siblings by zIndex, so the list could
+ * otherwise never show over the next card.
+ */
+const CardLiftContext = createContext<((open: boolean) => void) | null>(null);
+
+export function useCardLift(open: boolean) {
+  const lift = useContext(CardLiftContext);
+  useEffect(() => {
+    if (!open || !lift) return;
+    lift(true);
+    return () => lift(false);
+  }, [open, lift]);
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
+  const [openOverlays, setOpenOverlays] = useState(0);
+  const lift = useCallback((open: boolean) => setOpenOverlays((n) => n + (open ? 1 : -1)), []);
   return (
-    <RNView style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }, style]}>
-      {children}
-    </RNView>
+    <CardLiftContext.Provider value={lift}>
+      <RNView
+        style={[
+          styles.card,
+          { backgroundColor: theme.card, borderColor: theme.border },
+          openOverlays > 0 ? styles.cardLifted : null,
+          style,
+        ]}>
+        {children}
+      </RNView>
+    </CardLiftContext.Provider>
   );
 }
 
@@ -267,6 +294,7 @@ export const styles = StyleSheet.create({
   screenContent: { padding: 16, gap: 16, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10 },
+  cardLifted: { zIndex: 1000, elevation: 12 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { fontSize: 17, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
