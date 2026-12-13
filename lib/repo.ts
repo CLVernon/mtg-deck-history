@@ -360,6 +360,23 @@ export async function listMatchesForOpponentDeck(
   );
 }
 
+/** Earlier matches of this deck against an opponent deck that recorded what was sideboarded, newest first. */
+export async function listSideboardedMatches(
+  db: SQLiteDatabase,
+  deckId: number,
+  opponentDeck: string,
+  excludeMatchId = 0
+): Promise<MatchWithContext[]> {
+  const needle = clean(opponentDeck);
+  if (needle === '') return [];
+  return db.getAllAsync<MatchWithContext>(
+    `${MATCH_SELECT} WHERE m.deck_id = ? AND m.opponent_deck = ? COLLATE NOCASE AND trim(m.sideboarded) <> '' AND m.id <> ?${MATCH_ORDER} LIMIT 50`,
+    deckId,
+    needle,
+    excludeMatchId
+  );
+}
+
 export async function getMatch(db: SQLiteDatabase, id: number): Promise<MatchWithContext | null> {
   return db.getFirstAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.id = ?`, id);
 }

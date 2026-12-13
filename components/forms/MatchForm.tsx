@@ -9,7 +9,8 @@ import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, Field } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
-import { findGuideEntry } from '@/lib/repo';
+import { findGuideEntry, listSideboardedMatches } from '@/lib/repo';
+import { summarizePastPlans, type PastPlan } from '@/lib/sideboarding';
 import type { DeckVersion, MatchInput, PlayDraw, SideboardGuideEntry } from '@/lib/types';
 import { versionTitle } from '@/lib/versions';
 
@@ -22,6 +23,7 @@ export type MatchSuggestions = {
 export function MatchForm({
   versions,
   initial,
+  excludeMatchId = 0,
   suggestions,
   onSubmit,
   onDelete,
@@ -30,6 +32,8 @@ export function MatchForm({
   /** Newest first. */
   versions: DeckVersion[];
   initial?: MatchInput;
+  /** When editing: the match itself, so it is not offered as a previous plan. */
+  excludeMatchId?: number;
   suggestions: MatchSuggestions;
   onSubmit: (input: MatchInput) => Promise<void>;
   onDelete?: () => void | Promise<void>;
@@ -49,24 +53,36 @@ export function MatchForm({
   const [sideboarded, setSideboarded] = useState(initial?.sideboarded ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [guide, setGuide] = useState<SideboardGuideEntry | null>(null);
+  const [pastPlans, setPastPlans] = useState<PastPlan[]>([]);
   const [saving, setSaving] = useState(false);
   const [dateError, setDateError] = useState<string | undefined>();
 
-  // Look up the sideboard plan for this version + opponent deck as the user types.
+  const deckId = versions[0]?.deck_id ?? 0;
+  const guideText = guide ? [guide.cards_in, guide.cards_out].filter((s) => s.trim() !== '').join('\n') : '';
+
+  // As the opponent deck is typed, look up the sideboard plan for this version
+  // and how this deck was sideboarded against it before, so the form can be
+  // consulted mid-match.
   useEffect(() => {
     let cancelled = false;
     const handle = setTimeout(async () => {
-      const entry = versionId ? await findGuideEntry(db, versionId, opponentDeck) : null;
-      if (!cancelled) setGuide(entry);
+      const [entry, earlier] = await Promise.all([
+        versionId ? findGuideEntry(db, versionId, opponentDeck) : Promise.resolve(null),
+        deckId ? listSideboardedMatches(db, deckId, opponentDeck, excludeMatchId) : Promise.resolve([]),
+      ]);
+      if (cancelled) return;
+      setGuide(entry);
+      const text = entry ? [entry.cards_in, entry.cards_out].filter((s) => s.trim() !== '').join('\n') : '';
+      setPastPlans(summarizePastPlans(earlier, versionId, text));
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [db, versionId, opponentDeck]);
+  }, [db, deckId, versionId, opponentDeck, excludeMatchId]);
 
   const outcome = matchOutcome({ game_wins: wins, game_losses: losses, game_draws: draws, played_at: playedAt });
-  const guideText = guide ? [guide.cards_in, guide.cards_out].filter((s) => s.trim() !== '').join('\n') : '';
+  const currentVersion = versions.find((v) => v.id === versionId);
 
   const submit = async () => {
     if (!isISODate(playedAt)) {
@@ -180,6 +196,33 @@ export function MatchForm({
               <Button title="Use this plan" variant="secondary" onPress={() => setSideboarded(guideText)} />
             ) : null}
           </View>
+        ) : opponentDeck.trim() !== '' && currentVersion ? (
+          <Text muted style={styles.guideNotes}>
+            No sideboard guide entry for {opponentDeck.trim()} in {versionTitle(currentVersion, ' ')}.
+          </Text>
+        ) : null}
+        {pastPlans.length > 0 ? (
+          <View style={styles.pastPlans}>
+            <Text style={styles.guideTitle}>Previously sideboarded vs {opponentDeck.trim()}</Text>
+            {pastPlans.slice(0, 4).map((plan) => (
+              <View key={plan.sideboarded} style={[styles.pastPlan, { borderColor: theme.border }]}>
+                <Text style={styles.guideBody}>{plan.sideboarded}</Text>
+                <Text muted style={styles.pastPlanMeta}>
+                  {[
+                    `${plan.count} ${plan.count === 1 ? 'match' : 'matches'} (${plan.record})`,
+                    `last ${plan.lastPlayed}`,
+                    plan.sameVersion ? 'this version' : plan.versions.join(', '),
+                    plan.matchesGuide ? 'same as guide' : guideText ? 'differs from guide' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+                {sideboarded.trim() === '' ? (
+                  <Button title="Use" variant="secondary" onPress={() => setSideboarded(plan.sideboarded)} />
+                ) : null}
+              </View>
+            ))}
+          </View>
         ) : null}
         <Field
           label="Sideboarded"
@@ -215,6 +258,9 @@ const styles = StyleSheet.create({
   guideTitle: { fontSize: 14, fontWeight: '600' },
   guideBody: { fontSize: 14, fontFamily: 'SpaceMono' },
   guideNotes: { fontSize: 13 },
+  pastPlans: { gap: 8 },
+  pastPlan: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 10, gap: 6 },
+  pastPlanMeta: { fontSize: 12 },
   notes: { minHeight: 120 },
   error: { fontSize: 12 },
 });

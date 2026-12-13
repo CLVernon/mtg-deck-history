@@ -22,8 +22,11 @@ Everything is stored on the device; no account or server is required.
 - **Match results** – logged against a deck version with date (native date
   picker), opponent name, event, opponent deck, game wins / losses / draws,
   whether game 1 was on the play or the draw, what was sideboarded, and
-  free-form notes. While logging, the sideboard plan for that version and opponent deck is
-  shown with a one-tap "Use this plan" button.
+  free-form notes. The form is meant to be open during the match: once the
+  opponent deck is typed it shows the sideboard guide entry for that version
+  and how this deck was sideboarded against that archetype before (grouped
+  into distinct plans with their record, last date, version, and whether
+  they match the guide), each with a one-tap "Use" button.
 - **Autocomplete** – event, opponent name and opponent deck fields suggest
   previous entries (most recently used first) so names stay consistent.
 - **Deck analytics** – match and game win rates, recent form, current streak,
@@ -93,6 +96,7 @@ lib/changes.ts             In-app change events that trigger sync and screen rel
 lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
+lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```
@@ -137,7 +141,7 @@ and, if GitHub sync is connected, in the private repository you choose.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, merge, versions)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, merge, sideboarding, versions)
 npm run check       # all three
 ```
 

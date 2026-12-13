@@ -37,6 +37,7 @@ export default function EditMatchScreen() {
         key={match.id}
         versions={data.versions}
         initial={match}
+        excludeMatchId={match.id}
         suggestions={data.suggestions}
         submitLabel="Save changes"
         onSubmit={async (input) => {
