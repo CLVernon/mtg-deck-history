@@ -1,11 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { subscribeChanges } from '@/lib/changes';
 
 /**
  * Runs a query every time the screen gains focus, so a list is fresh after
- * navigating back from an edit screen. Returns the latest data plus a manual
- * `reload` for in-place mutations.
+ * navigating back from an edit screen, and again whenever a sync replaces the
+ * data. Returns the latest data plus a manual `reload` for in-place mutations.
  */
 export function useFocusedQuery<T>(query: (db: SQLiteDatabase) => Promise<T>, deps: unknown[] = []) {
   const db = useSQLiteContext();
@@ -32,6 +34,9 @@ export function useFocusedQuery<T>(query: (db: SQLiteDatabase) => Promise<T>, de
       void reload();
     }, [reload])
   );
+
+  // A background sync can rewrite the database while this screen is open.
+  useEffect(() => subscribeChanges((kind) => kind === 'replaced' && void reload()), [reload]);
 
   return { data, error, reload, loading: data === null && error === null };
 }

@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { encodeText } from '../lib/base64.ts';
-import type { Backup } from '../lib/backup.ts';
-import { backupContentHash, GitHubClient, GitHubError, normalizePath, parseRepoSlug } from '../lib/githubSync.ts';
+import { GitHubClient, GitHubError, normalizePath, parseRepoSlug, planSync } from '../lib/githubSync.ts';
 
-const config = { repo: 'alice/mtg-deck-history', branch: 'main', path: 'data/mtg deck.json', token: 'github_pat_x' };
+const config = { repo: 'alice/mtg-deck-history', branch: 'main', path: 'data/mtg deck.json', token: 'github_pat_x', autoSync: true };
 
 type Call = { url: string; init: RequestInit | undefined };
 
@@ -108,21 +107,19 @@ describe('GitHubClient', () => {
   });
 });
 
-describe('backupContentHash', () => {
-  const backup: Backup = {
-    app: 'mtg-deck-history',
-    format: 1,
-    exported_at: '2026-12-13T00:00:00Z',
-    decks: [{ id: 1, name: 'A', format: '', notes: '', created_at: 'x' }],
-    deck_versions: [],
-    sideboard_guide_entries: [],
-    matches: [],
-  };
 
-  it('ignores exported_at but notices data changes', () => {
-    const a = backupContentHash(backup);
-    assert.equal(backupContentHash({ ...backup, exported_at: '2027-01-01T00:00:00Z' }), a);
-    assert.notEqual(backupContentHash({ ...backup, decks: [{ ...backup.decks[0], name: 'B' }] }), a);
-    assert.match(a, /^[0-9a-f]{8}$/);
+describe('planSync', () => {
+  it('pushes when there is no remote file', () => {
+    assert.equal(planSync({ remoteSha: null, lastSyncedSha: null, localHash: 'h', lastSyncedHash: null }), 'push');
+  });
+  it('does nothing when neither side changed', () => {
+    assert.equal(planSync({ remoteSha: 's1', lastSyncedSha: 's1', localHash: 'h', lastSyncedHash: 'h' }), 'nothing');
+  });
+  it('pushes when only this device changed', () => {
+    assert.equal(planSync({ remoteSha: 's1', lastSyncedSha: 's1', localHash: 'h2', lastSyncedHash: 'h' }), 'push');
+  });
+  it('merges when the remote moved, including on a first sync', () => {
+    assert.equal(planSync({ remoteSha: 's2', lastSyncedSha: 's1', localHash: 'h', lastSyncedHash: 'h' }), 'merge');
+    assert.equal(planSync({ remoteSha: 's1', lastSyncedSha: null, localHash: 'h', lastSyncedHash: null }), 'merge');
   });
 });

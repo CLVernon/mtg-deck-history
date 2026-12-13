@@ -5,6 +5,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { Suspense, useEffect } from 'react';
 import 'react-native-reanimated';
 
+import { SyncController } from '@/components/SyncController';
 import { useColorScheme } from '@/components/useColorScheme';
 import { Loading } from '@/components/ui';
 import Colors from '@/constants/Colors';
@@ -43,6 +44,7 @@ export default function RootLayout() {
   return (
     <Suspense fallback={<Loading />}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
+        <SyncController />
         <RootLayoutNav />
       </SQLiteProvider>
     </Suspense>

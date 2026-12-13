@@ -1,10 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert } from 'react-native';
-
 import { VersionForm } from '@/components/forms/VersionForm';
 import { Button, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { confirmAsync, notifyAsync } from '@/lib/confirm';
 import { deleteVersion, getVersion, updateVersion } from '@/lib/repo';
 
 export default function EditVersionScreen() {
@@ -16,23 +15,20 @@ export default function EditVersionScreen() {
 
   if (!version) return <Loading />;
 
-  const confirmDelete = () => {
-    Alert.alert(`Delete version ${version.version_number}?`, 'Its sideboard guide is removed too.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          const ok = await deleteVersion(db, vid);
-          if (!ok) {
-            Alert.alert('Cannot delete', 'Matches are logged against this version. Move or delete those matches first.');
-            return;
-          }
-          router.dismiss();
-          router.back();
-        },
-      },
-    ]);
+  const confirmDelete = async () => {
+    const confirmed = await confirmAsync(
+      `Delete version ${version.version_number}?`,
+      'Its sideboard guide is removed too.',
+      'Delete'
+    );
+    if (!confirmed) return;
+    const ok = await deleteVersion(db, vid);
+    if (!ok) {
+      await notifyAsync('Cannot delete', 'Matches are logged against this version. Move or delete those matches first.');
+      return;
+    }
+    router.dismiss();
+    router.back();
   };
 
   return (

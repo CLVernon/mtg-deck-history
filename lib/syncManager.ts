@@ -1,0 +1,220 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { useSyncExternalStore } from 'react';
+
+import { backupContentHash, exportBackup, importBackup, parseBackup, summarizeBackup } from './backup';
+import { emitChange, subscribeChanges } from './changes';
+import { GitHubClient, GitHubError, planSync, pushCommitMessage, type GitHubSyncConfig } from './githubSync';
+import { mergeBackups } from './merge';
+import { loadSyncConfig, loadSyncMeta, saveSyncMeta } from './syncStore';
+
+/**
+ * Runs the GitHub sync and exposes its state to the UI. One sync at a time;
+ * a change that arrives mid-sync queues another run. Auto sync is triggered
+ * by local writes (debounced), by the app coming to the foreground, and at
+ * launch.
+ */
+
+export type SyncOutcome =
+  | { kind: 'nothing' }
+  | { kind: 'pushed'; matches: number }
+  | { kind: 'merged'; added: number; updated: number; deleted: number; pushed: boolean };
+
+export type SyncStatus = {
+  /** 'off' when no repository is connected or auto sync is disabled. */
+  state: 'off' | 'idle' | 'syncing' | 'error';
+  lastOutcome: SyncOutcome | null;
+  lastError: string | null;
+  lastRunAt: string | null;
+  /** A local change happened since the last successful sync. */
+  dirty: boolean;
+};
+
+let status: SyncStatus = { state: 'off', lastOutcome: null, lastError: null, lastRunAt: null, dirty: false };
+const listeners = new Set<() => void>();
+
+function setStatus(patch: Partial<SyncStatus>) {
+  status = { ...status, ...patch };
+  for (const l of [...listeners]) l();
+}
+
+export function useSyncStatus(): SyncStatus {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+    () => status,
+    () => status
+  );
+}
+
+export function getSyncStatus(): SyncStatus {
+  return status;
+}
+
+export function deviceLabelFor(platform: string, deviceName?: string | null): string {
+  return deviceName && deviceName.trim() !== '' ? deviceName : platform;
+}
+
+/**
+ * One full sync against the configured repository: read the remote file,
+ * push if only we changed, merge both ways if the remote moved. Retries once
+ * when GitHub rejects a write because the file changed underneath us.
+ */
+export async function syncNow(db: SQLiteDatabase, config: GitHubSyncConfig, deviceLabel: string): Promise<SyncOutcome> {
+  const client = new GitHubClient(config);
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const [meta, local, remote] = await Promise.all([loadSyncMeta(), exportBackup(db), client.getFile()]);
+      const localHash = backupContentHash(local);
+      const plan = planSync({
+        remoteSha: remote?.sha ?? null,
+        lastSyncedSha: meta.lastSyncedSha,
+        localHash,
+        lastSyncedHash: meta.lastSyncedHash,
+      });
+
+      if (plan === 'nothing') return { kind: 'nothing' };
+
+      if (plan === 'push') {
+        const summary = summarizeBackup(local);
+        const result = await client.putFile(JSON.stringify(local, null, 2), remote?.sha ?? null, pushCommitMessage(summary, deviceLabel));
+        await saveSyncMeta({ lastSyncedSha: result.sha, lastSyncedHash: localHash, lastSyncedAt: new Date().toISOString() });
+        return { kind: 'pushed', matches: summary.matches };
+      }
+
+      // merge
+      const parsed = parseBackup(remote!.text);
+      const result = mergeBackups(local, parsed);
+      if (result.localChanged) {
+        await importBackup(db, result.merged);
+        emitChange('replaced');
+      }
+      let sha = remote!.sha;
+      if (result.remoteChanged) {
+        const summary = summarizeBackup(result.merged);
+        sha = (await client.putFile(JSON.stringify(result.merged, null, 2), remote!.sha, pushCommitMessage(summary, deviceLabel))).sha;
+      }
+      await saveSyncMeta({ lastSyncedSha: sha, lastSyncedHash: backupContentHash(result.merged), lastSyncedAt: new Date().toISOString() });
+      return { kind: 'merged', added: result.added, updated: result.updated, deleted: result.deleted, pushed: result.remoteChanged };
+    } catch (e) {
+      lastError = e;
+      const retryable = e instanceof GitHubError && (e.status === 409 || e.status === 422);
+      if (!retryable) throw e;
+    }
+  }
+  throw lastError;
+}
+
+// ---------------------------------------------------------------------------
+// Background scheduling
+// ---------------------------------------------------------------------------
+
+const DEBOUNCE_MS = 3000;
+const FOREGROUND_THROTTLE_MS = 20_000;
+
+type Controller = {
+  /** Sync right away (manual "Sync now"); runs even when auto sync is off. */
+  runNow: () => Promise<SyncOutcome | null>;
+  /** App came to the foreground: sync, throttled. */
+  onForeground: () => void;
+  stop: () => void;
+};
+
+export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Controller {
+  let running = false;
+  let queued = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let lastForegroundRun = 0;
+  let stopped = false;
+
+  const run = async (force: boolean): Promise<SyncOutcome | null> => {
+    if (stopped) return null;
+    if (running) {
+      queued = true;
+      return null;
+    }
+    const config = await loadSyncConfig();
+    if (!config) {
+      setStatus({ state: 'off' });
+      return null;
+    }
+    if (!config.autoSync && !force) {
+      setStatus({ state: 'off' });
+      return null;
+    }
+    running = true;
+    setStatus({ state: 'syncing', lastError: null });
+    try {
+      const outcome = await syncNow(db, config, deviceLabel);
+      setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: new Date().toISOString(), dirty: false });
+      return outcome;
+    } catch (e) {
+      setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
+      return null;
+    } finally {
+      running = false;
+      if (queued) {
+        queued = false;
+        schedule();
+      }
+    }
+  };
+
+  const schedule = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      void run(false);
+    }, DEBOUNCE_MS);
+  };
+
+  const unsubscribe = subscribeChanges((kind) => {
+    if (kind !== 'local') return;
+    setStatus({ dirty: true });
+    schedule();
+  });
+
+  const onForeground = () => {
+    const now = Date.now();
+    if (now - lastForegroundRun < FOREGROUND_THROTTLE_MS) return;
+    lastForegroundRun = now;
+    void run(false);
+  };
+
+  // Initial sync shortly after launch.
+  lastForegroundRun = Date.now();
+  void run(false);
+
+  return {
+    runNow: () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      return run(true);
+    },
+    onForeground,
+    stop: () => {
+      stopped = true;
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    },
+  };
+}
+
+/** Lets screens reach the running controller (set by SyncController). */
+let activeController: Controller | null = null;
+export function setActiveSyncController(c: Controller | null) {
+  activeController = c;
+}
+export function requestSyncNow(): Promise<SyncOutcome | null> {
+  return activeController ? activeController.runNow() : Promise.resolve(null);
+}
+/** Call after connecting/disconnecting so the controller picks the config up. */
+export function pokeSyncController(): void {
+  void activeController?.runNow();
+}

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { emitChange } from './changes';
 import type {
   Deck,
   DeckInput,
@@ -13,10 +14,24 @@ import type {
   SideboardGuideEntry,
   SideboardGuideEntryWithContext,
   SuggestionField,
+  TombstoneKind,
   VersionInput,
 } from './types';
+import { newUid, nowIso } from './uid';
 
 const clean = (s: string) => s.trim();
+
+async function tombstone(db: SQLiteDatabase, kind: TombstoneKind, uids: string[]): Promise<void> {
+  const at = nowIso();
+  for (const uid of uids) {
+    await db.runAsync('INSERT OR REPLACE INTO tombstones (uid, kind, deleted_at) VALUES (?, ?, ?)', uid, kind, at);
+  }
+}
+
+async function uidsWhere(db: SQLiteDatabase, sql: string, ...params: (string | number)[]): Promise<string[]> {
+  const rows = await db.getAllAsync<{ uid: string }>(sql, ...params);
+  return rows.map((r) => r.uid);
+}
 
 // ---------------------------------------------------------------------------
 // Decks
@@ -42,27 +57,42 @@ export async function getDeck(db: SQLiteDatabase, id: number): Promise<Deck | nu
 }
 
 export async function createDeck(db: SQLiteDatabase, input: DeckInput): Promise<number> {
+  const now = nowIso();
   const result = await db.runAsync(
-    'INSERT INTO decks (name, format, notes) VALUES (?, ?, ?)',
+    'INSERT INTO decks (uid, name, format, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    newUid(),
     clean(input.name),
     clean(input.format),
-    clean(input.notes)
+    clean(input.notes),
+    now,
+    now
   );
+  emitChange('local');
   return result.lastInsertRowId;
 }
 
 export async function updateDeck(db: SQLiteDatabase, id: number, input: DeckInput): Promise<void> {
   await db.runAsync(
-    'UPDATE decks SET name = ?, format = ?, notes = ? WHERE id = ?',
+    'UPDATE decks SET name = ?, format = ?, notes = ?, updated_at = ? WHERE id = ?',
     clean(input.name),
     clean(input.format),
     clean(input.notes),
+    nowIso(),
     id
   );
+  emitChange('local');
 }
 
 export async function deleteDeck(db: SQLiteDatabase, id: number): Promise<void> {
   await db.withTransactionAsync(async () => {
+    await tombstone(db, 'match', await uidsWhere(db, 'SELECT uid FROM matches WHERE deck_id = ?', id));
+    await tombstone(
+      db,
+      'guide',
+      await uidsWhere(db, 'SELECT uid FROM sideboard_guide_entries WHERE version_id IN (SELECT id FROM deck_versions WHERE deck_id = ?)', id)
+    );
+    await tombstone(db, 'version', await uidsWhere(db, 'SELECT uid FROM deck_versions WHERE deck_id = ?', id));
+    await tombstone(db, 'deck', await uidsWhere(db, 'SELECT uid FROM decks WHERE id = ?', id));
     await db.runAsync('DELETE FROM matches WHERE deck_id = ?', id);
     await db.runAsync(
       'DELETE FROM sideboard_guide_entries WHERE version_id IN (SELECT id FROM deck_versions WHERE deck_id = ?)',
@@ -71,6 +101,7 @@ export async function deleteDeck(db: SQLiteDatabase, id: number): Promise<void> 
     await db.runAsync('DELETE FROM deck_versions WHERE deck_id = ?', id);
     await db.runAsync('DELETE FROM decks WHERE id = ?', id);
   });
+  emitChange('local');
 }
 
 // ---------------------------------------------------------------------------
@@ -109,43 +140,52 @@ export async function createVersion(
   options: { copyGuideFromVersionId?: number | null } = {}
 ): Promise<number> {
   let newId = 0;
+  const now = nowIso();
   await db.withTransactionAsync(async () => {
     const row = await db.getFirstAsync<{ next: number }>(
       'SELECT COALESCE(MAX(version_number), 0) + 1 AS next FROM deck_versions WHERE deck_id = ?',
       deckId
     );
     const result = await db.runAsync(
-      'INSERT INTO deck_versions (deck_id, version_number, label, moxfield_url, decklist, notes) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO deck_versions (uid, deck_id, version_number, label, moxfield_url, decklist, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      newUid(),
       deckId,
       row?.next ?? 1,
       clean(input.label),
       clean(input.moxfield_url),
       input.decklist.trim(),
-      clean(input.notes)
+      clean(input.notes),
+      now,
+      now
     );
     newId = result.lastInsertRowId;
     if (options.copyGuideFromVersionId) {
       await db.runAsync(
-        `INSERT INTO sideboard_guide_entries (version_id, opponent_deck, cards_in, cards_out, notes)
-         SELECT ?, opponent_deck, cards_in, cards_out, notes
+        `INSERT INTO sideboard_guide_entries (uid, version_id, opponent_deck, cards_in, cards_out, notes, created_at, updated_at)
+         SELECT lower(hex(randomblob(16))), ?, opponent_deck, cards_in, cards_out, notes, ?, ?
          FROM sideboard_guide_entries WHERE version_id = ? ORDER BY id`,
         newId,
+        now,
+        now,
         options.copyGuideFromVersionId
       );
     }
   });
+  emitChange('local');
   return newId;
 }
 
 export async function updateVersion(db: SQLiteDatabase, id: number, input: VersionInput): Promise<void> {
   await db.runAsync(
-    'UPDATE deck_versions SET label = ?, moxfield_url = ?, decklist = ?, notes = ? WHERE id = ?',
+    'UPDATE deck_versions SET label = ?, moxfield_url = ?, decklist = ?, notes = ?, updated_at = ? WHERE id = ?',
     clean(input.label),
     clean(input.moxfield_url),
     input.decklist.trim(),
     clean(input.notes),
+    nowIso(),
     id
   );
+  emitChange('local');
 }
 
 /** Deletes a version. Fails (returns false) when matches still reference it. */
@@ -153,9 +193,12 @@ export async function deleteVersion(db: SQLiteDatabase, id: number): Promise<boo
   const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM matches WHERE version_id = ?', id);
   if ((row?.n ?? 0) > 0) return false;
   await db.withTransactionAsync(async () => {
+    await tombstone(db, 'guide', await uidsWhere(db, 'SELECT uid FROM sideboard_guide_entries WHERE version_id = ?', id));
+    await tombstone(db, 'version', await uidsWhere(db, 'SELECT uid FROM deck_versions WHERE id = ?', id));
     await db.runAsync('DELETE FROM sideboard_guide_entries WHERE version_id = ?', id);
     await db.runAsync('DELETE FROM deck_versions WHERE id = ?', id);
   });
+  emitChange('local');
   return true;
 }
 
@@ -207,30 +250,39 @@ export async function listGuideEntriesForOpponentDeck(
 }
 
 export async function createGuideEntry(db: SQLiteDatabase, versionId: number, input: GuideEntryInput): Promise<number> {
+  const now = nowIso();
   const result = await db.runAsync(
-    'INSERT INTO sideboard_guide_entries (version_id, opponent_deck, cards_in, cards_out, notes) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO sideboard_guide_entries (uid, version_id, opponent_deck, cards_in, cards_out, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    newUid(),
     versionId,
     clean(input.opponent_deck),
     input.cards_in.trim(),
     input.cards_out.trim(),
-    clean(input.notes)
+    clean(input.notes),
+    now,
+    now
   );
+  emitChange('local');
   return result.lastInsertRowId;
 }
 
 export async function updateGuideEntry(db: SQLiteDatabase, id: number, input: GuideEntryInput): Promise<void> {
   await db.runAsync(
-    'UPDATE sideboard_guide_entries SET opponent_deck = ?, cards_in = ?, cards_out = ?, notes = ? WHERE id = ?',
+    'UPDATE sideboard_guide_entries SET opponent_deck = ?, cards_in = ?, cards_out = ?, notes = ?, updated_at = ? WHERE id = ?',
     clean(input.opponent_deck),
     input.cards_in.trim(),
     input.cards_out.trim(),
     clean(input.notes),
+    nowIso(),
     id
   );
+  emitChange('local');
 }
 
 export async function deleteGuideEntry(db: SQLiteDatabase, id: number): Promise<void> {
+  await tombstone(db, 'guide', await uidsWhere(db, 'SELECT uid FROM sideboard_guide_entries WHERE id = ?', id));
   await db.runAsync('DELETE FROM sideboard_guide_entries WHERE id = ?', id);
+  emitChange('local');
 }
 
 // ---------------------------------------------------------------------------
@@ -286,10 +338,12 @@ export async function getMatch(db: SQLiteDatabase, id: number): Promise<MatchWit
 }
 
 export async function createMatch(db: SQLiteDatabase, deckId: number, input: MatchInput): Promise<number> {
+  const now = nowIso();
   const result = await db.runAsync(
     `INSERT INTO matches
-      (deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, sideboarded, played_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, sideboarded, played_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    newUid(),
     deckId,
     input.version_id,
     clean(input.opponent_name),
@@ -301,8 +355,11 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
     input.play_draw,
     input.notes.trim(),
     input.sideboarded.trim(),
-    input.played_at
+    input.played_at,
+    now,
+    now
   );
+  emitChange('local');
   return result.lastInsertRowId;
 }
 
@@ -310,7 +367,7 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
   await db.runAsync(
     `UPDATE matches SET
       version_id = ?, opponent_name = ?, event = ?, opponent_deck = ?,
-      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, sideboarded = ?, played_at = ?
+      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, sideboarded = ?, played_at = ?, updated_at = ?
      WHERE id = ?`,
     input.version_id,
     clean(input.opponent_name),
@@ -323,12 +380,16 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
     input.notes.trim(),
     input.sideboarded.trim(),
     input.played_at,
+    nowIso(),
     id
   );
+  emitChange('local');
 }
 
 export async function deleteMatch(db: SQLiteDatabase, id: number): Promise<void> {
+  await tombstone(db, 'match', await uidsWhere(db, 'SELECT uid FROM matches WHERE id = ?', id));
   await db.runAsync('DELETE FROM matches WHERE id = ?', id);
+  emitChange('local');
 }
 
 // ---------------------------------------------------------------------------

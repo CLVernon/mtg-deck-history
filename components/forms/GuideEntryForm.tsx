@@ -15,7 +15,7 @@ export function GuideEntryForm({
   initial?: GuideEntryInput;
   opponentDeckSuggestions: string[];
   onSubmit: (input: GuideEntryInput) => Promise<void>;
-  onDelete?: () => void;
+  onDelete?: () => void | Promise<void>;
   submitLabel: string;
 }) {
   const [opponentDeck, setOpponentDeck] = useState(initial?.opponent_deck ?? '');

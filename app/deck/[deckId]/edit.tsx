@@ -1,10 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert } from 'react-native';
-
 import { DeckForm } from '@/components/forms/DeckForm';
 import { Button, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { confirmAsync } from '@/lib/confirm';
 import { deleteDeck, getDeck, updateDeck } from '@/lib/repo';
 
 export default function EditDeckScreen() {
@@ -16,23 +15,16 @@ export default function EditDeckScreen() {
 
   if (!deck) return <Loading />;
 
-  const confirmDelete = () => {
-    Alert.alert(
+  const confirmDelete = async () => {
+    const ok = await confirmAsync(
       `Delete ${deck.name}?`,
       'This removes every version, sideboard guide and match logged for this deck. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            await deleteDeck(db, id);
-            router.dismissAll();
-            router.replace('/');
-          },
-        },
-      ]
+      'Delete'
     );
+    if (!ok) return;
+    await deleteDeck(db, id);
+    router.dismissAll();
+    router.replace('/');
   };
 
   return (

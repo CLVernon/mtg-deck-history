@@ -31,7 +31,7 @@ export function MatchForm({
   initial?: MatchInput;
   suggestions: MatchSuggestions;
   onSubmit: (input: MatchInput) => Promise<void>;
-  onDelete?: () => void;
+  onDelete?: () => void | Promise<void>;
   submitLabel: string;
 }) {
   const db = useSQLiteContext();

@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import type { Backup, BackupMatch, BackupVersion } from '../lib/backup.ts';
+import { mergeBackups } from '../lib/merge.ts';
+import { valid } from './fixtures.ts';
+
+const NOW = '2026-12-20T00:00:00.000Z';
+const match = (uid: string, updated_at: string, extra: Partial<BackupMatch> = {}): BackupMatch => ({
+  ...valid().matches[0],
+  uid,
+  created_at: updated_at,
+  updated_at,
+  ...extra,
+});
+const version = (uid: string, version_number: number, created_at: string): BackupVersion => ({
+  ...valid().deck_versions[0],
+  uid,
+  version_number,
+  created_at,
+  updated_at: created_at,
+});
+const withMatches = (b: Backup, matches: BackupMatch[]): Backup => ({ ...b, matches });
+
+describe('mergeBackups', () => {
+  it('keeps rows that exist on only one side', () => {
+    const local = withMatches(valid(), [match('a', '2026-12-10T00:00:00Z')]);
+    const remote = withMatches(valid(), [match('b', '2026-12-11T00:00:00Z')]);
+    const r = mergeBackups(local, remote, NOW);
+    assert.deepEqual(r.merged.matches.map((m) => m.uid), ['a', 'b']);
+    assert.equal(r.added, 1);
+    assert.equal(r.localChanged, true);
+    assert.equal(r.remoteChanged, true);
+  });
+
+  it('lets the newer edit win and local win ties', () => {
+    const local = withMatches(valid(), [match('a', '2026-12-10T00:00:00Z', { notes: 'local' }), match('b', '2026-12-10T00:00:00Z', { notes: 'local' })]);
+    const remote = withMatches(valid(), [match('a', '2026-12-12T00:00:00Z', { notes: 'remote' }), match('b', '2026-12-10T00:00:00Z', { notes: 'remote' })]);
+    const r = mergeBackups(local, remote, NOW);
+    const notes = Object.fromEntries(r.merged.matches.map((m) => [m.uid, m.notes]));
+    assert.deepEqual(notes, { a: 'remote', b: 'local' });
+    assert.equal(r.updated, 1);
+  });
+
+  it('applies tombstones across devices and lets later edits resurrect', () => {
+    const base = valid();
+    const local = withMatches(base, [match('gone', '2026-12-10T00:00:00Z'), match('edited', '2026-12-15T00:00:00Z')]);
+    const remote: Backup = {
+      ...withMatches(base, [match('edited', '2026-12-10T00:00:00Z')]),
+      tombstones: [
+        ...base.tombstones,
+        { uid: 'gone', kind: 'match', deleted_at: '2026-12-11T00:00:00Z' },
+        { uid: 'edited', kind: 'match', deleted_at: '2026-12-12T00:00:00Z' },
+      ],
+    };
+    const r = mergeBackups(local, remote, NOW);
+    assert.deepEqual(r.merged.matches.map((m) => m.uid), ['edited']);
+    assert.equal(r.deleted, 1);
+    assert.deepEqual(
+      r.merged.tombstones.map((t) => t.uid),
+      ['gone', 'm0']
+    );
+  });
+
+  it('drops children whose parent was deleted', () => {
+    const local = valid();
+    const remote: Backup = { ...valid(), decks: [], deck_versions: [], sideboard_guide_entries: [], matches: [], tombstones: [{ uid: 'd1', kind: 'deck', deleted_at: '2026-12-19T00:00:00Z' }] };
+    const r = mergeBackups(local, remote, NOW);
+    assert.equal(r.merged.decks.length, 0);
+    assert.equal(r.merged.deck_versions.length, 0);
+    assert.equal(r.merged.sideboard_guide_entries.length, 0);
+    assert.equal(r.merged.matches.length, 0);
+  });
+
+  it('renumbers versions created with the same number on two devices', () => {
+    const local: Backup = { ...valid(), deck_versions: [version('v1', 1, '2026-12-01T00:00:00Z'), version('vA', 2, '2026-12-10T00:00:00Z')] };
+    const remote: Backup = { ...valid(), deck_versions: [version('v1', 1, '2026-12-01T00:00:00Z'), version('vB', 2, '2026-12-09T00:00:00Z')] };
+    const r = mergeBackups(local, remote, NOW);
+    const numbers = Object.fromEntries(r.merged.deck_versions.map((v) => [v.uid, v.version_number]));
+    assert.deepEqual(numbers, { v1: 1, vB: 2, vA: 3 });
+    assert.equal(r.merged.deck_versions.find((v) => v.uid === 'vA')?.updated_at, NOW);
+  });
+
+  it('is a no-op for identical copies and converges after one round', () => {
+    const same = mergeBackups(valid(), valid(), NOW);
+    assert.equal(same.localChanged, false);
+    assert.equal(same.remoteChanged, false);
+
+    const local = withMatches(valid(), [match('a', '2026-12-10T00:00:00Z')]);
+    const remote = withMatches(valid(), [match('b', '2026-12-11T00:00:00Z')]);
+    const first = mergeBackups(local, remote, NOW).merged;
+    const again = mergeBackups(remote, first, NOW);
+    assert.equal(again.remoteChanged, false);
+    assert.equal(again.localChanged, true);
+  });
+});

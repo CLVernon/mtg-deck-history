@@ -13,7 +13,13 @@ export async function loadSyncConfig(): Promise<GitHubSyncConfig | null> {
   try {
     const parsed = JSON.parse(raw) as Partial<GitHubSyncConfig>;
     if (!parsed.repo) return null;
-    return { repo: parsed.repo, branch: parsed.branch || DEFAULT_BRANCH, path: parsed.path || DEFAULT_PATH, token };
+    return {
+      repo: parsed.repo,
+      branch: parsed.branch || DEFAULT_BRANCH,
+      path: parsed.path || DEFAULT_PATH,
+      token,
+      autoSync: parsed.autoSync !== false,
+    };
   } catch {
     return null;
   }

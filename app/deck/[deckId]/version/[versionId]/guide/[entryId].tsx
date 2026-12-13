@@ -1,10 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert } from 'react-native';
-
 import { GuideEntryForm } from '@/components/forms/GuideEntryForm';
 import { Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { confirmAsync } from '@/lib/confirm';
 import { deleteGuideEntry, getGuideEntry, listSuggestions, updateGuideEntry } from '@/lib/repo';
 
 export default function EditGuideEntryScreen() {
@@ -32,19 +31,11 @@ export default function EditGuideEntryScreen() {
           await updateGuideEntry(db, eid, input);
           router.back();
         }}
-        onDelete={() =>
-          Alert.alert(`Delete plan for ${data.entry?.opponent_deck}?`, undefined, [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Delete',
-              style: 'destructive',
-              onPress: async () => {
-                await deleteGuideEntry(db, eid);
-                router.back();
-              },
-            },
-          ])
-        }
+        onDelete={async () => {
+          if (!(await confirmAsync(`Delete plan for ${data.entry?.opponent_deck}?`, 'This cannot be undone.', 'Delete'))) return;
+          await deleteGuideEntry(db, eid);
+          router.back();
+        }}
       />
     </Screen>
   );

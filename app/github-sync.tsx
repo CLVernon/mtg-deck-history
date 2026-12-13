@@ -1,87 +1,52 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet, Switch, View } from 'react-native';
 
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Field, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
-import { exportBackup, importBackup, parseBackup, summarizeBackup } from '@/lib/backup';
+import { backupContentHash, exportBackup, importBackup, parseBackup, summarizeBackup } from '@/lib/backup';
+import { emitChange } from '@/lib/changes';
 import { confirmAsync } from '@/lib/confirm';
-import {
-  backupContentHash,
-  DEFAULT_BRANCH,
-  DEFAULT_PATH,
-  GitHubClient,
-  normalizePath,
-  parseRepoSlug,
-  pushCommitMessage,
-  type GitHubSyncConfig,
-  type RemoteFile,
-  type SyncMeta,
-} from '@/lib/githubSync';
+import { DEFAULT_BRANCH, DEFAULT_PATH, GitHubClient, normalizePath, parseRepoSlug, pushCommitMessage, type GitHubSyncConfig } from '@/lib/githubSync';
+import { deviceLabelFor, pokeSyncController, requestSyncNow, useSyncStatus, type SyncOutcome } from '@/lib/syncManager';
 import { clearSyncConfig, loadSyncConfig, loadSyncMeta, saveSyncConfig, saveSyncMeta } from '@/lib/syncStore';
 
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 
-type SyncState = {
-  config: GitHubSyncConfig | null;
-  meta: SyncMeta;
-  localHash: string;
-  localSummary: { decks: number; matches: number };
-  remote: RemoteFile | null;
-  remoteError: string | null;
-};
-
 export default function GitHubSyncScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
+  const sync = useSyncStatus();
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const { data: state, reload } = useFocusedQuery<SyncState>(async (db) => {
-    const [config, meta, backup] = await Promise.all([loadSyncConfig(), loadSyncMeta(), exportBackup(db)]);
-    const summary = summarizeBackup(backup);
-    const base: SyncState = {
-      config,
-      meta,
-      localHash: backupContentHash(backup),
-      localSummary: { decks: summary.decks, matches: summary.matches },
-      remote: null,
-      remoteError: null,
-    };
-    if (!config) return base;
-    try {
-      base.remote = await new GitHubClient(config).getFile();
-    } catch (e) {
-      base.remoteError = e instanceof Error ? e.message : String(e);
-    }
-    return base;
+  const { data, reload } = useFocusedQuery(async () => {
+    const [config, meta] = await Promise.all([loadSyncConfig(), loadSyncMeta()]);
+    return { config, meta };
   });
 
-  const run = useCallback(
-    async (work: () => Promise<string | null>) => {
-      setBusy(true);
-      setError(null);
-      setStatus(null);
-      try {
-        const message = await work();
-        if (message) setStatus(message);
-        await reload();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [reload]
-  );
+  const run = async (work: () => Promise<string | null>) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await work();
+      if (result) setMessage(result);
+      await reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  if (!state) return <Loading />;
+  if (!data) return <Loading />;
+  const { config, meta } = data;
 
-  if (!state.config) {
+  if (!config) {
     return (
       <Screen>
         <SetupForm
@@ -99,7 +64,8 @@ export default function GitHubSyncScreen() {
                 if (!ok) return null;
               }
               await saveSyncConfig({ ...cfg, repo: repo.fullName });
-              return `Connected to ${repo.fullName}.`;
+              pokeSyncController();
+              return `Connected to ${repo.fullName}. First sync is running.`;
             })
           }
         />
@@ -107,67 +73,56 @@ export default function GitHubSyncScreen() {
     );
   }
 
-  const { config, meta, remote, remoteError, localHash } = state;
-  const localChanged = meta.lastSyncedHash !== localHash;
-  const remoteChanged = remote !== null && remote.sha !== meta.lastSyncedSha;
-  const neverSynced = meta.lastSyncedAt === null;
-
-  const statusLine = remoteError
-    ? `Could not reach GitHub: ${remoteError}`
-    : neverSynced
-      ? remote
-        ? 'Not synced yet. GitHub already has a file: pull it to use that data here, or push to replace it.'
-        : 'Not synced yet. Push to create the file on GitHub.'
-      : localChanged && remoteChanged
-        ? 'Both this device and GitHub have changed since the last sync. Pull to take GitHub’s copy, or push to replace it.'
-        : localChanged
-          ? 'This device has changes that are not on GitHub yet.'
-          : remoteChanged
-            ? 'GitHub has newer data than this device.'
-            : 'In sync.';
-
-  const push = () =>
+  const syncNow = () =>
     run(async () => {
-      if (remoteChanged) {
-        const ok = await confirmAsync(
-          'Replace GitHub’s copy?',
-          'GitHub has changes this device has not pulled. Pushing overwrites them with this device’s data.',
-          'Push anyway'
-        );
-        if (!ok) return null;
-      }
-      const backup = await exportBackup(db);
-      const summary = summarizeBackup(backup);
-      const client = new GitHubClient(config);
-      const latest = remote ?? (await client.getFile());
-      const result = await client.putFile(
-        JSON.stringify(backup, null, 2),
-        latest?.sha ?? null,
-        pushCommitMessage(summary, deviceLabel())
-      );
-      await saveSyncMeta({ lastSyncedSha: result.sha, lastSyncedHash: backupContentHash(backup), lastSyncedAt: new Date().toISOString() });
-      return `Pushed ${summary.matches} matches to ${config.repo}.`;
+      const outcome = await requestSyncNow();
+      return outcome ? describeOutcome(outcome) : null;
     });
 
-  const pull = () =>
+  const setAutoSync = (value: boolean) =>
+    run(async () => {
+      await saveSyncConfig({ ...config, autoSync: value });
+      if (value) pokeSyncController();
+      return null;
+    });
+
+  const replaceRemote = () =>
+    run(async () => {
+      const ok = await confirmAsync(
+        'Replace GitHub’s copy?',
+        'The file on GitHub is overwritten with this device’s data, ignoring anything on GitHub that this device has not merged.',
+        'Replace'
+      );
+      if (!ok) return null;
+      const client = new GitHubClient(config);
+      const [local, remote] = await Promise.all([exportBackup(db), client.getFile()]);
+      const summary = summarizeBackup(local);
+      const result = await client.putFile(
+        JSON.stringify(local, null, 2),
+        remote?.sha ?? null,
+        pushCommitMessage(summary, deviceLabelFor(Platform.OS, Constants.deviceName))
+      );
+      await saveSyncMeta({ lastSyncedSha: result.sha, lastSyncedHash: backupContentHash(local), lastSyncedAt: new Date().toISOString() });
+      return `Replaced GitHub’s copy with ${summary.matches} matches from this device.`;
+    });
+
+  const replaceLocal = () =>
     run(async () => {
       const client = new GitHubClient(config);
-      const latest = await client.getFile();
-      if (!latest) throw new Error(`No ${config.path} on ${config.repo} (${config.branch}) yet. Push from the device that has your data first.`);
-      const backup = parseBackup(latest.text);
+      const remote = await client.getFile();
+      if (!remote) throw new Error('There is no file on GitHub yet.');
+      const backup = parseBackup(remote.text);
       const summary = summarizeBackup(backup);
       const ok = await confirmAsync(
         'Replace this device’s data?',
-        `GitHub’s copy has ${summary.decks} decks and ${summary.matches} matches (exported ${summary.exportedAt.slice(0, 10)}).` +
-          (localChanged ? '\n\nThis device has changes that were never pushed; they will be lost.' : '') +
-          '\n\nEverything on this device will be replaced.',
-        'Pull'
+        `Everything on this device is replaced by GitHub’s copy: ${summary.decks} decks, ${summary.matches} matches. Changes made here that were never synced are lost.`,
+        'Replace'
       );
       if (!ok) return null;
       await importBackup(db, backup);
-      const fresh = await exportBackup(db);
-      await saveSyncMeta({ lastSyncedSha: latest.sha, lastSyncedHash: backupContentHash(fresh), lastSyncedAt: new Date().toISOString() });
-      return `Pulled ${summary.matches} matches from ${config.repo}.`;
+      emitChange('replaced');
+      await saveSyncMeta({ lastSyncedSha: remote.sha, lastSyncedHash: backupContentHash(backup), lastSyncedAt: new Date().toISOString() });
+      return `Replaced this device’s data with GitHub’s copy.`;
     });
 
   const disconnect = () =>
@@ -178,6 +133,17 @@ export default function GitHubSyncScreen() {
       return 'Disconnected.';
     });
 
+  const statusLine =
+    sync.state === 'syncing'
+      ? 'Syncing…'
+      : sync.state === 'error'
+        ? `Last sync failed: ${sync.lastError}`
+        : sync.dirty
+          ? 'Changes on this device are waiting to sync.'
+          : meta.lastSyncedAt
+            ? 'In sync.'
+            : 'Not synced yet.';
+
   return (
     <Screen>
       <Card>
@@ -185,28 +151,26 @@ export default function GitHubSyncScreen() {
         <Text muted style={styles.meta}>
           {config.path} on {config.branch}
         </Text>
-        <Text style={styles.status}>{statusLine}</Text>
+        <Text style={[styles.status, sync.state === 'error' && { color: theme.bad }]}>{statusLine}</Text>
         <Text muted style={styles.meta}>
           {meta.lastSyncedAt ? `Last synced ${formatWhen(meta.lastSyncedAt)}` : 'Never synced'}
-          {remote ? ` · GitHub file ${Math.round(remote.size / 1024)} KB` : ''}
+          {sync.lastOutcome && sync.state !== 'error' ? ` · ${describeOutcome(sync.lastOutcome)}` : ''}
         </Text>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.switchLabel}>Sync automatically</Text>
+            <Text muted style={styles.meta}>
+              A few seconds after each change, and whenever the app is opened.
+            </Text>
+          </View>
+          <Switch value={config.autoSync} onValueChange={setAutoSync} disabled={busy} trackColor={{ true: theme.tint }} />
+        </View>
+        <Button title="Sync now" icon="sync" onPress={syncNow} disabled={busy || sync.state === 'syncing'} />
       </Card>
 
-      <View style={styles.actions}>
-        <Button title="Push to GitHub" icon="share" onPress={push} disabled={busy || !!remoteError} style={{ flex: 1 }} />
-        <Button
-          title="Pull from GitHub"
-          icon="download"
-          variant="secondary"
-          onPress={pull}
-          disabled={busy || !!remoteError || remote === null}
-          style={{ flex: 1 }}
-        />
-      </View>
-
-      {status ? (
+      {message ? (
         <View style={[styles.notice, { backgroundColor: theme.goodSoft }]}>
-          <Text style={{ color: theme.good }}>{status}</Text>
+          <Text style={{ color: theme.good }}>{message}</Text>
         </View>
       ) : null}
       {error ? (
@@ -218,15 +182,42 @@ export default function GitHubSyncScreen() {
       <SectionTitle>How it works</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
-          Push writes all your data as one JSON file and commits it. Pull replaces this device’s data with that file. Sync is
-          manual and whole-file: push from the device you played on before switching, then pull on the other one. The app
-          warns before either side would overwrite changes it has not seen.
+          Every device pushes its changes to one file in the repository and merges in what the others pushed. Edits are
+          matched row by row: the most recent edit of a deck, version, sideboard plan or match wins, deletions carry
+          across, and matches logged on two devices at once are both kept. Each push is one commit, so the repository
+          history is also a log of your data.
         </Text>
+      </Card>
+
+      <SectionTitle>If something goes wrong</SectionTitle>
+      <Card>
+        <Text muted style={styles.body}>
+          These skip the merge and copy one side over the other.
+        </Text>
+        <Button title="Replace GitHub with this device" variant="secondary" onPress={replaceRemote} disabled={busy} />
+        <Button title="Replace this device with GitHub" variant="secondary" onPress={replaceLocal} disabled={busy} />
       </Card>
 
       <Button title="Disconnect" variant="danger" onPress={disconnect} disabled={busy} />
     </Screen>
   );
+}
+
+function describeOutcome(o: SyncOutcome): string {
+  switch (o.kind) {
+    case 'nothing':
+      return 'Nothing to sync.';
+    case 'pushed':
+      return `Pushed ${o.matches} ${o.matches === 1 ? 'match' : 'matches'}.`;
+    case 'merged': {
+      const parts = [
+        o.added ? `${o.added} added` : null,
+        o.updated ? `${o.updated} updated` : null,
+        o.deleted ? `${o.deleted} removed` : null,
+      ].filter(Boolean);
+      return `Merged${parts.length ? `: ${parts.join(', ')}` : ''}${o.pushed ? ', pushed' : ''}.`;
+    }
+  }
 }
 
 function SetupForm({
@@ -256,14 +247,20 @@ function SetupForm({
       setTokenError('Paste a personal access token.');
       return;
     }
-    onConnect({ repo: `${slug.owner}/${slug.name}`, branch: branch.trim() || DEFAULT_BRANCH, path: normalizePath(path), token: token.trim() });
+    onConnect({
+      repo: `${slug.owner}/${slug.name}`,
+      branch: branch.trim() || DEFAULT_BRANCH,
+      path: normalizePath(path),
+      token: token.trim(),
+      autoSync: true,
+    });
   };
 
   return (
     <>
       <Text muted>
-        Keep your data in a private GitHub repository and pull it onto any device. You need a repository and a fine-grained
-        personal access token that can read and write its contents.
+        Keep your data in a private GitHub repository and use the app on any device. You need a repository and a
+        fine-grained personal access token that can read and write its contents.
       </Text>
       <Card>
         <Text style={styles.stepTitle}>1. Create a private repository</Text>
@@ -322,11 +319,6 @@ function SetupForm({
   );
 }
 
-function deviceLabel(): string {
-  const name = Constants.deviceName;
-  return name && name.trim() !== '' ? name : Platform.OS;
-}
-
 function formatWhen(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
@@ -338,6 +330,7 @@ const styles = StyleSheet.create({
   status: { fontSize: 15, marginTop: 4 },
   body: { fontSize: 14 },
   stepTitle: { fontSize: 15, fontWeight: '600', marginTop: 4 },
-  actions: { flexDirection: 'row', gap: 8 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  switchLabel: { fontSize: 15, fontWeight: '500' },
   notice: { borderRadius: 10, padding: 12 },
 });

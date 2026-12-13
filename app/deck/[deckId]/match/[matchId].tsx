@@ -1,10 +1,9 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Alert } from 'react-native';
-
 import { MatchForm } from '@/components/forms/MatchForm';
 import { EmptyState, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { confirmAsync } from '@/lib/confirm';
 import { deleteMatch, getMatch, listSuggestions, listVersions, updateMatch } from '@/lib/repo';
 
 export default function EditMatchScreen() {
@@ -44,19 +43,11 @@ export default function EditMatchScreen() {
           await updateMatch(db, mid, input);
           router.back();
         }}
-        onDelete={() =>
-          Alert.alert('Delete this match?', 'This cannot be undone.', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Delete',
-              style: 'destructive',
-              onPress: async () => {
-                await deleteMatch(db, mid);
-                router.back();
-              },
-            },
-          ])
-        }
+        onDelete={async () => {
+          if (!(await confirmAsync('Delete this match?', 'This cannot be undone.', 'Delete'))) return;
+          await deleteMatch(db, mid);
+          router.back();
+        }}
       />
     </Screen>
   );

@@ -1,9 +1,15 @@
-export type Deck = {
+/** Columns every synced table has. `uid` is stable across devices; `id` is local only. */
+export type Synced = {
   id: number;
+  uid: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Deck = Synced & {
   name: string;
   format: string;
   notes: string;
-  created_at: string;
 };
 
 export type DeckSummary = Deck & {
@@ -16,15 +22,13 @@ export type DeckSummary = Deck & {
   latest_version_label: string | null;
 };
 
-export type DeckVersion = {
-  id: number;
+export type DeckVersion = Synced & {
   deck_id: number;
   version_number: number;
   label: string;
   moxfield_url: string;
   decklist: string;
   notes: string;
-  created_at: string;
 };
 
 export type DeckVersionSummary = DeckVersion & {
@@ -32,14 +36,12 @@ export type DeckVersionSummary = DeckVersion & {
   guide_count: number;
 };
 
-export type SideboardGuideEntry = {
-  id: number;
+export type SideboardGuideEntry = Synced & {
   version_id: number;
   opponent_deck: string;
   cards_in: string;
   cards_out: string;
   notes: string;
-  created_at: string;
 };
 
 export type SideboardGuideEntryWithContext = SideboardGuideEntry & {
@@ -52,8 +54,7 @@ export type SideboardGuideEntryWithContext = SideboardGuideEntry & {
 /** Who went first in game 1. Empty when not recorded. */
 export type PlayDraw = 'play' | 'draw' | '';
 
-export type Match = {
-  id: number;
+export type Match = Synced & {
   deck_id: number;
   version_id: number;
   opponent_name: string;
@@ -66,8 +67,10 @@ export type Match = {
   notes: string;
   sideboarded: string;
   played_at: string;
-  created_at: string;
 };
+
+export type TombstoneKind = 'deck' | 'version' | 'guide' | 'match';
+export type Tombstone = { uid: string; kind: TombstoneKind; deleted_at: string };
 
 export type MatchWithContext = Match & {
   deck_name: string;

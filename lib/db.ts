@@ -76,4 +76,20 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync("ALTER TABLE matches ADD COLUMN play_draw TEXT NOT NULL DEFAULT ''");
     await db.execAsync('PRAGMA user_version = 2');
   }
+  if (current < 3) {
+    // Sync support: device-independent ids, modification times and tombstones.
+    for (const table of ['decks', 'deck_versions', 'sideboard_guide_entries', 'matches']) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN uid TEXT NOT NULL DEFAULT ''`);
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`);
+      await db.execAsync(`UPDATE ${table} SET uid = lower(hex(randomblob(16))) WHERE uid = ''`);
+      await db.execAsync(`UPDATE ${table} SET updated_at = created_at WHERE updated_at = ''`);
+      await db.execAsync(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${table}_uid ON ${table}(uid)`);
+    }
+    await db.execAsync(`CREATE TABLE IF NOT EXISTS tombstones (
+      uid TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      deleted_at TEXT NOT NULL
+    )`);
+    await db.execAsync('PRAGMA user_version = 3');
+  }
 }

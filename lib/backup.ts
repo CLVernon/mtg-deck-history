@@ -1,29 +1,92 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Deck, DeckVersion, Match, SideboardGuideEntry } from './types';
+import type { PlayDraw, Tombstone, TombstoneKind } from './types';
 
 /**
- * A full copy of the database as plain JSON. Used for moving data between
- * devices: export on one, share the file, import on the other.
+ * A full copy of the database as plain JSON, keyed by device-independent uids
+ * so copies from different devices can be merged. Format 2 replaced the
+ * integer-id format 1; format 1 files are still read and upgraded.
  */
-export type Backup = {
-  app: 'mtg-deck-history';
-  format: 1;
-  exported_at: string;
-  decks: Deck[];
-  deck_versions: DeckVersion[];
-  sideboard_guide_entries: SideboardGuideEntry[];
-  matches: Match[];
+export type BackupDeck = {
+  uid: string;
+  name: string;
+  format: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
 };
 
-export const BACKUP_FORMAT = 1;
+export type BackupVersion = {
+  uid: string;
+  deck_uid: string;
+  version_number: number;
+  label: string;
+  moxfield_url: string;
+  decklist: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BackupGuideEntry = {
+  uid: string;
+  version_uid: string;
+  opponent_deck: string;
+  cards_in: string;
+  cards_out: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BackupMatch = {
+  uid: string;
+  deck_uid: string;
+  version_uid: string;
+  opponent_name: string;
+  event: string;
+  opponent_deck: string;
+  game_wins: number;
+  game_losses: number;
+  game_draws: number;
+  play_draw: PlayDraw;
+  notes: string;
+  sideboarded: string;
+  played_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Backup = {
+  app: 'mtg-deck-history';
+  format: 2;
+  exported_at: string;
+  decks: BackupDeck[];
+  deck_versions: BackupVersion[];
+  sideboard_guide_entries: BackupGuideEntry[];
+  matches: BackupMatch[];
+  tombstones: Tombstone[];
+};
+
+export const BACKUP_FORMAT = 2;
 
 export async function exportBackup(db: SQLiteDatabase): Promise<Backup> {
-  const [decks, deck_versions, sideboard_guide_entries, matches] = await Promise.all([
-    db.getAllAsync<Deck>('SELECT * FROM decks ORDER BY id'),
-    db.getAllAsync<DeckVersion>('SELECT * FROM deck_versions ORDER BY id'),
-    db.getAllAsync<SideboardGuideEntry>('SELECT * FROM sideboard_guide_entries ORDER BY id'),
-    db.getAllAsync<Match>('SELECT * FROM matches ORDER BY id'),
+  const [decks, deck_versions, sideboard_guide_entries, matches, tombstones] = await Promise.all([
+    db.getAllAsync<BackupDeck>('SELECT uid, name, format, notes, created_at, updated_at FROM decks ORDER BY id'),
+    db.getAllAsync<BackupVersion>(
+      `SELECT v.uid, d.uid AS deck_uid, v.version_number, v.label, v.moxfield_url, v.decklist, v.notes, v.created_at, v.updated_at
+       FROM deck_versions v JOIN decks d ON d.id = v.deck_id ORDER BY v.id`
+    ),
+    db.getAllAsync<BackupGuideEntry>(
+      `SELECT g.uid, v.uid AS version_uid, g.opponent_deck, g.cards_in, g.cards_out, g.notes, g.created_at, g.updated_at
+       FROM sideboard_guide_entries g JOIN deck_versions v ON v.id = g.version_id ORDER BY g.id`
+    ),
+    db.getAllAsync<BackupMatch>(
+      `SELECT m.uid, d.uid AS deck_uid, v.uid AS version_uid, m.opponent_name, m.event, m.opponent_deck,
+              m.game_wins, m.game_losses, m.game_draws, m.play_draw, m.notes, m.sideboarded, m.played_at, m.created_at, m.updated_at
+       FROM matches m JOIN decks d ON d.id = m.deck_id JOIN deck_versions v ON v.id = m.version_id ORDER BY m.id`
+    ),
+    db.getAllAsync<Tombstone>('SELECT uid, kind, deleted_at FROM tombstones ORDER BY uid'),
   ]);
   return {
     app: 'mtg-deck-history',
@@ -33,6 +96,7 @@ export async function exportBackup(db: SQLiteDatabase): Promise<Backup> {
     deck_versions,
     sideboard_guide_entries,
     matches,
+    tombstones,
   };
 }
 
@@ -52,14 +116,38 @@ export function summarizeBackup(b: Backup): BackupSummary {
   };
 }
 
+/**
+ * FNV-1a 32-bit hash of the data, independent of row order and `exported_at`,
+ * so two devices holding the same data produce the same hash.
+ */
+export function backupContentHash(b: Backup): string {
+  const byUid = <T extends { uid: string }>(rows: T[]) => [...rows].sort((x, y) => (x.uid < y.uid ? -1 : x.uid > y.uid ? 1 : 0));
+  const canonical = JSON.stringify({
+    decks: byUid(b.decks),
+    deck_versions: byUid(b.deck_versions),
+    sideboard_guide_entries: byUid(b.sideboard_guide_entries),
+    matches: byUid(b.matches),
+    tombstones: byUid(b.tombstones),
+  });
+  let h = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i++) {
+    h ^= canonical.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+// ---------------------------------------------------------------------------
+// Parsing / validation
+// ---------------------------------------------------------------------------
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
 /**
  * Parses and validates backup JSON. Throws an Error with a user-readable
- * message when the content is not a backup from this app, so the import
- * screen can show it directly.
+ * message when the content is not a backup from this app.
  */
 export function parseBackup(text: string): Backup {
   let raw: unknown;
@@ -71,29 +159,34 @@ export function parseBackup(text: string): Backup {
   if (!isObj(raw) || raw.app !== 'mtg-deck-history') {
     throw new Error('That file is not an MTG Deck History backup.');
   }
-  if (raw.format !== BACKUP_FORMAT) {
-    throw new Error(`This backup uses format ${String(raw.format)}; this app version reads format ${BACKUP_FORMAT}.`);
+  if (raw.format !== 1 && raw.format !== 2) {
+    throw new Error(`This backup uses format ${String(raw.format)}; this app version reads formats 1 and 2.`);
   }
-  const lists = ['decks', 'deck_versions', 'sideboard_guide_entries', 'matches'] as const;
-  for (const key of lists) {
+  for (const key of ['decks', 'deck_versions', 'sideboard_guide_entries', 'matches'] as const) {
     if (!Array.isArray(raw[key])) throw new Error(`Backup is missing "${key}".`);
   }
-  const decks = (raw.decks as unknown[]).map(parseDeck);
-  const deck_versions = (raw.deck_versions as unknown[]).map(parseVersion);
-  const sideboard_guide_entries = (raw.sideboard_guide_entries as unknown[]).map(parseGuideEntry);
-  const matches = (raw.matches as unknown[]).map(parseMatch);
+  const legacy = raw.format === 1;
+  const ref = legacy ? legacyRef : (o: Record<string, unknown>, key: string, what: string) => str(o, key, '', what);
 
-  const deckIds = new Set(decks.map((d) => d.id));
-  const versionIds = new Set(deck_versions.map((v) => v.id));
+  const decks = (raw.decks as unknown[]).map((d) => parseDeck(d, legacy));
+  const deck_versions = (raw.deck_versions as unknown[]).map((v) => parseVersion(v, legacy, ref));
+  const sideboard_guide_entries = (raw.sideboard_guide_entries as unknown[]).map((g) => parseGuideEntry(g, legacy, ref));
+  const matches = (raw.matches as unknown[]).map((m) => parseMatch(m, legacy, ref));
+  const tombstones = legacy || !Array.isArray(raw.tombstones) ? [] : (raw.tombstones as unknown[]).map(parseTombstone);
+
+  const deckUids = new Set(decks.map((d) => d.uid));
+  const versionUids = new Set(deck_versions.map((v) => v.uid));
+  if (deckUids.size !== decks.length) throw new Error('Backup contains duplicate deck ids.');
+  if (versionUids.size !== deck_versions.length) throw new Error('Backup contains duplicate version ids.');
   for (const v of deck_versions) {
-    if (!deckIds.has(v.deck_id)) throw new Error(`Version ${v.id} refers to a deck that is not in the backup.`);
+    if (!deckUids.has(v.deck_uid)) throw new Error(`Version ${v.uid} refers to a deck that is not in the backup.`);
   }
   for (const g of sideboard_guide_entries) {
-    if (!versionIds.has(g.version_id)) throw new Error(`Sideboard plan ${g.id} refers to a version that is not in the backup.`);
+    if (!versionUids.has(g.version_uid)) throw new Error(`Sideboard plan ${g.uid} refers to a version that is not in the backup.`);
   }
   for (const m of matches) {
-    if (!deckIds.has(m.deck_id) || !versionIds.has(m.version_id)) {
-      throw new Error(`Match ${m.id} refers to a deck or version that is not in the backup.`);
+    if (!deckUids.has(m.deck_uid) || !versionUids.has(m.version_uid)) {
+      throw new Error(`Match ${m.uid} refers to a deck or version that is not in the backup.`);
     }
   }
 
@@ -105,12 +198,27 @@ export function parseBackup(text: string): Backup {
     deck_versions,
     sideboard_guide_entries,
     matches,
+    tombstones,
   };
 }
 
-function str(o: Record<string, unknown>, key: string, fallback = ''): string {
+type RefFn = (o: Record<string, unknown>, key: string, what: string) => string;
+
+/** Format 1 rows reference by integer id; derive stable uids from them. */
+function legacyUid(kind: string, id: number): string {
+  return `legacy-${kind}-${id}`;
+}
+
+function legacyRef(o: Record<string, unknown>, key: string, what: string): string {
+  const kind = key === 'deck_uid' ? 'deck' : 'version';
+  return legacyUid(kind, int(o, key.replace('_uid', '_id'), what));
+}
+
+function str(o: Record<string, unknown>, key: string, fallback = '', requiredFor?: string): string {
   const v = o[key];
-  return isStr(v) ? v : fallback;
+  if (isStr(v) && (v !== '' || !requiredFor)) return v;
+  if (requiredFor) throw new Error(`${requiredFor} is missing "${key}".`);
+  return fallback;
 }
 
 function int(o: Record<string, unknown>, key: string, what: string): number {
@@ -119,51 +227,61 @@ function int(o: Record<string, unknown>, key: string, what: string): number {
   return v;
 }
 
-function parseDeck(raw: unknown): Deck {
+function stamps(o: Record<string, unknown>) {
+  const created_at = str(o, 'created_at', new Date().toISOString());
+  const updated_at = str(o, 'updated_at', created_at);
+  return { created_at, updated_at };
+}
+
+function uidOf(o: Record<string, unknown>, legacy: boolean, kind: string, what: string): string {
+  return legacy ? legacyUid(kind, int(o, 'id', what)) : str(o, 'uid', '', what);
+}
+
+function parseDeck(raw: unknown, legacy: boolean): BackupDeck {
   if (!isObj(raw)) throw new Error('A deck entry is malformed.');
   return {
-    id: int(raw, 'id', 'A deck'),
+    uid: uidOf(raw, legacy, 'deck', 'A deck'),
     name: str(raw, 'name'),
     format: str(raw, 'format'),
     notes: str(raw, 'notes'),
-    created_at: str(raw, 'created_at', new Date().toISOString()),
+    ...stamps(raw),
   };
 }
 
-function parseVersion(raw: unknown): DeckVersion {
+function parseVersion(raw: unknown, legacy: boolean, ref: RefFn): BackupVersion {
   if (!isObj(raw)) throw new Error('A version entry is malformed.');
   return {
-    id: int(raw, 'id', 'A version'),
-    deck_id: int(raw, 'deck_id', 'A version'),
+    uid: uidOf(raw, legacy, 'version', 'A version'),
+    deck_uid: ref(raw, 'deck_uid', 'A version'),
     version_number: int(raw, 'version_number', 'A version'),
     label: str(raw, 'label'),
     moxfield_url: str(raw, 'moxfield_url'),
     decklist: str(raw, 'decklist'),
     notes: str(raw, 'notes'),
-    created_at: str(raw, 'created_at', new Date().toISOString()),
+    ...stamps(raw),
   };
 }
 
-function parseGuideEntry(raw: unknown): SideboardGuideEntry {
+function parseGuideEntry(raw: unknown, legacy: boolean, ref: RefFn): BackupGuideEntry {
   if (!isObj(raw)) throw new Error('A sideboard plan entry is malformed.');
   return {
-    id: int(raw, 'id', 'A sideboard plan'),
-    version_id: int(raw, 'version_id', 'A sideboard plan'),
+    uid: uidOf(raw, legacy, 'guide', 'A sideboard plan'),
+    version_uid: ref(raw, 'version_uid', 'A sideboard plan'),
     opponent_deck: str(raw, 'opponent_deck'),
     cards_in: str(raw, 'cards_in'),
     cards_out: str(raw, 'cards_out'),
     notes: str(raw, 'notes'),
-    created_at: str(raw, 'created_at', new Date().toISOString()),
+    ...stamps(raw),
   };
 }
 
-function parseMatch(raw: unknown): Match {
+function parseMatch(raw: unknown, legacy: boolean, ref: RefFn): BackupMatch {
   if (!isObj(raw)) throw new Error('A match entry is malformed.');
   const pd = raw.play_draw;
   return {
-    id: int(raw, 'id', 'A match'),
-    deck_id: int(raw, 'deck_id', 'A match'),
-    version_id: int(raw, 'version_id', 'A match'),
+    uid: uidOf(raw, legacy, 'match', 'A match'),
+    deck_uid: ref(raw, 'deck_uid', 'A match'),
+    version_uid: ref(raw, 'version_uid', 'A match'),
     opponent_name: str(raw, 'opponent_name'),
     event: str(raw, 'event'),
     opponent_deck: str(raw, 'opponent_deck'),
@@ -174,61 +292,101 @@ function parseMatch(raw: unknown): Match {
     notes: str(raw, 'notes'),
     sideboarded: str(raw, 'sideboarded'),
     played_at: str(raw, 'played_at'),
-    created_at: str(raw, 'created_at', new Date().toISOString()),
+    ...stamps(raw),
   };
 }
 
-/** Replaces everything on this device with the backup's contents, atomically. */
+const TOMBSTONE_KINDS: TombstoneKind[] = ['deck', 'version', 'guide', 'match'];
+
+function parseTombstone(raw: unknown): Tombstone {
+  if (!isObj(raw)) throw new Error('A tombstone entry is malformed.');
+  const kind = raw.kind;
+  if (!isStr(kind) || !TOMBSTONE_KINDS.includes(kind as TombstoneKind)) throw new Error('A tombstone has an invalid kind.');
+  return { uid: str(raw, 'uid', '', 'A tombstone'), kind: kind as TombstoneKind, deleted_at: str(raw, 'deleted_at', '', 'A tombstone') };
+}
+
+// ---------------------------------------------------------------------------
+// Import
+// ---------------------------------------------------------------------------
+
+/**
+ * Replaces everything on this device with the backup's contents, atomically.
+ * Rows whose uid already exists keep their local integer id, so open screens
+ * and links stay valid across a sync.
+ */
 export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<void> {
   await db.withTransactionAsync(async () => {
-    const txn = db;
-    await txn.runAsync('DELETE FROM matches');
-    await txn.runAsync('DELETE FROM sideboard_guide_entries');
-    await txn.runAsync('DELETE FROM deck_versions');
-    await txn.runAsync('DELETE FROM decks');
+    const existing = async (table: string) => {
+      const rows = await db.getAllAsync<{ id: number; uid: string }>(`SELECT id, uid FROM ${table}`);
+      return new Map(rows.map((r) => [r.uid, r.id]));
+    };
+    const [deckIds, versionIds, guideIds, matchIds] = await Promise.all([
+      existing('decks'),
+      existing('deck_versions'),
+      existing('sideboard_guide_entries'),
+      existing('matches'),
+    ]);
+
+    await db.runAsync('DELETE FROM matches');
+    await db.runAsync('DELETE FROM sideboard_guide_entries');
+    await db.runAsync('DELETE FROM deck_versions');
+    await db.runAsync('DELETE FROM decks');
+    await db.runAsync('DELETE FROM tombstones');
+
+    const newDeckIds = new Map<string, number>();
     for (const d of backup.decks) {
-      await txn.runAsync(
-        'INSERT INTO decks (id, name, format, notes, created_at) VALUES (?, ?, ?, ?, ?)',
-        d.id,
+      const r = await db.runAsync(
+        'INSERT INTO decks (id, uid, name, format, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        deckIds.get(d.uid) ?? null,
+        d.uid,
         d.name,
         d.format,
         d.notes,
-        d.created_at
+        d.created_at,
+        d.updated_at
       );
+      newDeckIds.set(d.uid, r.lastInsertRowId);
     }
+    const newVersionIds = new Map<string, number>();
     for (const v of backup.deck_versions) {
-      await txn.runAsync(
-        'INSERT INTO deck_versions (id, deck_id, version_number, label, moxfield_url, decklist, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        v.id,
-        v.deck_id,
+      const r = await db.runAsync(
+        'INSERT INTO deck_versions (id, uid, deck_id, version_number, label, moxfield_url, decklist, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        versionIds.get(v.uid) ?? null,
+        v.uid,
+        newDeckIds.get(v.deck_uid)!,
         v.version_number,
         v.label,
         v.moxfield_url,
         v.decklist,
         v.notes,
-        v.created_at
+        v.created_at,
+        v.updated_at
       );
+      newVersionIds.set(v.uid, r.lastInsertRowId);
     }
     for (const g of backup.sideboard_guide_entries) {
-      await txn.runAsync(
-        'INSERT INTO sideboard_guide_entries (id, version_id, opponent_deck, cards_in, cards_out, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        g.id,
-        g.version_id,
+      await db.runAsync(
+        'INSERT INTO sideboard_guide_entries (id, uid, version_id, opponent_deck, cards_in, cards_out, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        guideIds.get(g.uid) ?? null,
+        g.uid,
+        newVersionIds.get(g.version_uid)!,
         g.opponent_deck,
         g.cards_in,
         g.cards_out,
         g.notes,
-        g.created_at
+        g.created_at,
+        g.updated_at
       );
     }
     for (const m of backup.matches) {
-      await txn.runAsync(
+      await db.runAsync(
         `INSERT INTO matches
-          (id, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, sideboarded, played_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        m.id,
-        m.deck_id,
-        m.version_id,
+          (id, uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, sideboarded, played_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        matchIds.get(m.uid) ?? null,
+        m.uid,
+        newDeckIds.get(m.deck_uid)!,
+        newVersionIds.get(m.version_uid)!,
         m.opponent_name,
         m.event,
         m.opponent_deck,
@@ -239,8 +397,12 @@ export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<
         m.notes,
         m.sideboarded,
         m.played_at,
-        m.created_at
+        m.created_at,
+        m.updated_at
       );
+    }
+    for (const t of backup.tombstones) {
+      await db.runAsync('INSERT OR REPLACE INTO tombstones (uid, kind, deleted_at) VALUES (?, ?, ?)', t.uid, t.kind, t.deleted_at);
     }
   });
 }

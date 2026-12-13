@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { SyncBanner } from '@/components/SyncBanner';
 import { Text } from '@/components/Themed';
 import { Button, EmptyState, IconButton, ListItem, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
@@ -23,6 +24,7 @@ export default function DecksScreen() {
           ),
         }}
       />
+      <SyncBanner />
       {loading ? (
         <Loading />
       ) : decks && decks.length === 0 ? (

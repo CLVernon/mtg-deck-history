@@ -12,3 +12,14 @@ export function confirmAsync(title: string, body: string, confirmLabel = 'Contin
     ]);
   });
 }
+
+/** One-button notice that works on native (Alert) and web (window.alert). */
+export function notifyAsync(title: string, body: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${body}`);
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    Alert.alert(title, body, [{ text: 'OK', onPress: () => resolve() }]);
+  });
+}

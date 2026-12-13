@@ -10,6 +10,7 @@ import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { backupFileName, exportBackup, importBackup, parseBackup, summarizeBackup, type BackupSummary } from '@/lib/backup';
+import { emitChange } from '@/lib/changes';
 import { confirmAsync } from '@/lib/confirm';
 
 export default function BackupScreen() {
@@ -62,6 +63,7 @@ export default function BackupScreen() {
       const summary = summarizeBackup(backup);
       if (await confirmReplace(summary)) {
         await importBackup(db, backup);
+        emitChange('replaced');
         setStatus(`Imported ${summary.matches} matches across ${summary.decks} decks.`);
         router.replace('/');
       }

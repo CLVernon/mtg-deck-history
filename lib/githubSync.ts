@@ -1,5 +1,6 @@
 import { decodeText, encodeText } from './base64';
-import type { Backup } from './backup';
+
+export { backupContentHash } from './backup';
 
 /**
  * Sync the backup JSON to a file in a GitHub repository. GitHub is used purely
@@ -14,6 +15,8 @@ export type GitHubSyncConfig = {
   branch: string;
   path: string;
   token: string;
+  /** Sync in the background after changes and when the app comes to the foreground. */
+  autoSync: boolean;
 };
 
 export type SyncMeta = {
@@ -42,22 +45,6 @@ export function parseRepoSlug(input: string): { owner: string; name: string } | 
 export function normalizePath(input: string): string {
   const p = input.trim().replace(/^\/+/, '').replace(/\/+$/, '');
   return p === '' ? DEFAULT_PATH : p;
-}
-
-/** FNV-1a 32-bit hash of the canonical data, ignoring `exported_at`. */
-export function backupContentHash(b: Backup): string {
-  const canonical = JSON.stringify({
-    decks: b.decks,
-    deck_versions: b.deck_versions,
-    sideboard_guide_entries: b.sideboard_guide_entries,
-    matches: b.matches,
-  });
-  let h = 0x811c9dc5;
-  for (let i = 0; i < canonical.length; i++) {
-    h ^= canonical.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
 }
 
 export class GitHubError extends Error {
@@ -176,6 +163,24 @@ export class GitHubClient {
     if ((status !== 200 && status !== 201) || !body) this.fail(status, body);
     return { sha: body.content.sha, commitSha: body.commit.sha };
   }
+}
+
+export type SyncPlan = 'nothing' | 'push' | 'merge';
+
+/**
+ * Decides what a sync run must do from four facts: whether the remote file
+ * exists and whether it moved since we last synced, and whether local data
+ * changed since then. Pure, so it is unit tested.
+ */
+export function planSync(args: {
+  remoteSha: string | null;
+  lastSyncedSha: string | null;
+  localHash: string;
+  lastSyncedHash: string | null;
+}): SyncPlan {
+  if (args.remoteSha === null) return 'push';
+  if (args.remoteSha === args.lastSyncedSha) return args.localHash === args.lastSyncedHash ? 'nothing' : 'push';
+  return 'merge';
 }
 
 export function pushCommitMessage(summary: { decks: number; matches: number }, deviceLabel: string): string {
