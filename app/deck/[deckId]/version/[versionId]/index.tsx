@@ -1,0 +1,148 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { RecordTiles } from '@/components/Stats';
+import { Text, useTheme } from '@/components/Themed';
+import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle } from '@/components/ui';
+import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { summarize } from '@/lib/analytics';
+import { countCards, deckLinkLabel, parseDecklist } from '@/lib/links';
+import { getVersion, listGuideEntries, listMatchesForDeck } from '@/lib/repo';
+
+export default function VersionScreen() {
+  const { deckId, versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
+  const id = Number(deckId);
+  const vid = Number(versionId);
+  const router = useRouter();
+  const theme = useTheme();
+  const [showList, setShowList] = useState(false);
+  const { data, loading } = useFocusedQuery(
+    async (db) => {
+      const [version, guide, matches] = await Promise.all([
+        getVersion(db, vid),
+        listGuideEntries(db, vid),
+        listMatchesForDeck(db, id, vid),
+      ]);
+      return { version, guide, matches };
+    },
+    [id, vid]
+  );
+  const record = useMemo(() => summarize(data?.matches ?? []), [data]);
+  const parsed = useMemo(() => parseDecklist(data?.version?.decklist ?? ''), [data]);
+
+  if (loading || !data) return <Loading />;
+  const { version, guide, matches } = data;
+  if (!version) return <EmptyState title="Version not found" />;
+
+  const title = `v${version.version_number}${version.label ? ` · ${version.label}` : ''}`;
+
+  return (
+    <Screen>
+      <Stack.Screen
+        options={{
+          title,
+          headerRight: () => (
+            <IconButton
+              icon="edit"
+              label="Edit version"
+              onPress={() =>
+                router.push({ pathname: '/deck/[deckId]/version/[versionId]/edit', params: { deckId: id, versionId: vid } })
+              }
+            />
+          ),
+        }}
+      />
+      <Card>
+        <Text muted style={styles.meta}>
+          Created {version.created_at.slice(0, 10)}
+        </Text>
+        {version.notes ? <Text>{version.notes}</Text> : null}
+        {version.moxfield_url ? (
+          <Button
+            title={deckLinkLabel(version.moxfield_url)}
+            variant="secondary"
+            icon="openLink"
+            onPress={() => WebBrowser.openBrowserAsync(version.moxfield_url)}
+          />
+        ) : (
+          <Text muted style={styles.meta}>
+            No deck list link. Edit the version to add a Moxfield link.
+          </Text>
+        )}
+        {version.decklist ? (
+          <>
+            <Button
+              title={showList ? 'Hide deck list' : `Show deck list (${countCards(parsed.main)} + ${countCards(parsed.sideboard)})`}
+              variant="ghost"
+              onPress={() => setShowList((s) => !s)}
+            />
+            {showList ? (
+              <Text style={[styles.decklist, { backgroundColor: theme.cardMuted }]} selectable>
+                {version.decklist}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+      </Card>
+
+      {matches.length > 0 ? (
+        <>
+          <RecordTiles record={record} />
+          <Button
+            title="Analytics for this version"
+            variant="secondary"
+            icon="analytics"
+            onPress={() => router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id, version: vid } })}
+          />
+        </>
+      ) : (
+        <Text muted style={styles.meta}>
+          No matches logged with this version yet.
+        </Text>
+      )}
+
+      <SectionTitle
+        action={
+          <Button
+            title="Add matchup"
+            variant="ghost"
+            onPress={() =>
+              router.push({ pathname: '/deck/[deckId]/version/[versionId]/guide/new', params: { deckId: id, versionId: vid } })
+            }
+          />
+        }>
+        Sideboard guide
+      </SectionTitle>
+      {guide.length === 0 ? (
+        <EmptyState
+          title="No sideboard plans yet"
+          body="Add a plan per opponent deck. It shows up automatically when you log a match against that deck."
+        />
+      ) : (
+        <View style={styles.list}>
+          {guide.map((g) => (
+            <ListItem
+              key={g.id}
+              title={g.opponent_deck}
+              subtitle={[g.cards_in, g.cards_out].filter((s) => s.trim() !== '').join('\n') || g.notes || 'No cards listed'}
+              onPress={() =>
+                router.push({
+                  pathname: '/deck/[deckId]/version/[versionId]/guide/[entryId]',
+                  params: { deckId: id, versionId: vid, entryId: g.id },
+                })
+              }
+            />
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  meta: { fontSize: 13 },
+  decklist: { fontFamily: 'SpaceMono', fontSize: 13, padding: 12, borderRadius: 10 },
+  list: { gap: 10 },
+});

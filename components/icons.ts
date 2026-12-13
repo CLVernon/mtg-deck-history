@@ -1,0 +1,20 @@
+import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
+
+export type IconName = keyof typeof ICONS;
+
+/** App icons, mapped to an SF Symbol on iOS and a Material Symbol elsewhere. */
+export const ICONS = {
+  add: { ios: 'plus', android: 'add' },
+  edit: { ios: 'pencil', android: 'edit' },
+  analytics: { ios: 'chart.bar.fill', android: 'query_stats' },
+  openLink: { ios: 'arrow.up.right.square', android: 'open_in_new' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right' },
+  decks: { ios: 'rectangle.stack.fill', android: 'style' },
+  players: { ios: 'person.2.fill', android: 'group' },
+  opponentDecks: { ios: 'shield.lefthalf.filled', android: 'swords' },
+} satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
+
+export function symbolName(icon: IconName) {
+  const { ios, android } = ICONS[icon];
+  return { ios, android, web: android };
+}
