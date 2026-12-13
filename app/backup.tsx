@@ -4,12 +4,13 @@ import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { backupFileName, exportBackup, importBackup, parseBackup, summarizeBackup, type BackupSummary } from '@/lib/backup';
+import { confirmAsync } from '@/lib/confirm';
 
 export default function BackupScreen() {
   const db = useSQLiteContext();
@@ -59,15 +60,11 @@ export default function BackupScreen() {
       const text = Platform.OS === 'web' && asset.file ? await asset.file.text() : await new File(asset.uri).text();
       const backup = parseBackup(text);
       const summary = summarizeBackup(backup);
-      confirmReplace(summary, async () => {
-        try {
-          await importBackup(db, backup);
-          setStatus(`Imported ${summary.matches} matches across ${summary.decks} decks.`);
-          router.replace('/');
-        } catch (e) {
-          setError(e instanceof Error ? e.message : String(e));
-        }
-      });
+      if (await confirmReplace(summary)) {
+        await importBackup(db, backup);
+        setStatus(`Imported ${summary.matches} matches across ${summary.decks} decks.`);
+        router.replace('/');
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -75,29 +72,32 @@ export default function BackupScreen() {
     }
   };
 
-  const confirmReplace = (summary: BackupSummary, onConfirm: () => void) => {
-    const body =
+  const confirmReplace = (summary: BackupSummary) =>
+    confirmAsync(
+      "Replace this device's data?",
       `The backup holds ${summary.decks} decks, ${summary.versions} versions, ${summary.guideEntries} sideboard plans and ` +
-      `${summary.matches} matches (exported ${summary.exportedAt.slice(0, 10)}).\n\n` +
-      `Everything currently on this device will be replaced.`;
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Replace this device's data?\n\n${body}`)) onConfirm();
-      return;
-    }
-    Alert.alert("Replace this device's data?", body, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Replace', style: 'destructive', onPress: onConfirm },
-    ]);
-  };
+        `${summary.matches} matches (exported ${summary.exportedAt.slice(0, 10)}).\n\n` +
+        `Everything currently on this device will be replaced.`,
+      'Replace'
+    );
 
   if (!current) return <Loading />;
 
   return (
     <Screen>
       <Text muted>
-        Your data lives only on this device. To use the app on another phone or tablet, export a backup here, send it
-        to the other device (AirDrop, iCloud Drive, Google Drive, email…), then import it there.
+        Your data lives on this device. To use the app on several devices, sync through a private GitHub repository, or
+        move a backup file by hand.
       </Text>
+
+      <SectionTitle>GitHub sync</SectionTitle>
+      <Card>
+        <Text muted style={styles.body}>
+          Push your data to a private repository and pull it on any other device. Recommended if you play on more than
+          one device.
+        </Text>
+        <Button title="Set up GitHub sync" icon="sync" onPress={() => router.push('/github-sync')} />
+      </Card>
 
       <SectionTitle>On this device</SectionTitle>
       <Card>
@@ -107,7 +107,7 @@ export default function BackupScreen() {
         </Text>
       </Card>
 
-      <SectionTitle>Export</SectionTitle>
+      <SectionTitle>Export file</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
           Creates a JSON file with every deck, version, sideboard plan and match. Keep one somewhere safe as a backup too.
@@ -115,7 +115,7 @@ export default function BackupScreen() {
         <Button title="Export backup" icon="share" onPress={doExport} disabled={busy} />
       </Card>
 
-      <SectionTitle>Import</SectionTitle>
+      <SectionTitle>Import file</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
           Choose a backup file made by this app. Importing replaces everything on this device with the file&apos;s contents,

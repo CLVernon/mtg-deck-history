@@ -30,10 +30,15 @@ Everything is stored on the device; no account or server is required.
 - **Opponent deck analytics** – record against each archetype, by your deck and
   deck version, by pilot, plus every sideboard plan you have written for it.
 
+- **GitHub sync** – keep the data in a private GitHub repository. Connect with
+  a fine-grained personal access token (Contents: read and write on that one
+  repository), then push from the device you played on and pull on the other.
+  Sync is whole-file and manual; the app tracks the file's blob sha and a
+  content hash so it can warn before either side overwrites changes it has not
+  seen. The token is kept in the device keychain.
 - **Backup & transfer** (icon on the Decks tab) – export everything as one JSON
   file and share it (AirDrop, iCloud Drive, Google Drive, email…), then import
   it on another device. Import replaces that device's data after confirmation.
-  There is no cloud sync; each device holds its own copy.
 
 Win rates exclude draws. Match outcome is derived from game counts (more wins
 than losses is a match win).
@@ -54,6 +59,9 @@ lib/db.ts                  SQLite schema and migrations
 lib/repo.ts                All database reads and writes
 lib/analytics.ts           Pure win-rate / grouping / form helpers (unit tested)
 lib/backup.ts              JSON backup export, validation and import (unit tested)
+lib/githubSync.ts          GitHub contents-API client and change hashing (unit tested)
+lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
+lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```
@@ -82,7 +90,7 @@ cross-origin isolation header settings.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, links)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, links)
 npm run check       # all three
 ```
 

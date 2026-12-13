@@ -5,6 +5,7 @@ export type IconName = keyof typeof ICONS;
 /** App icons, mapped to an SF Symbol on iOS and a Material Symbol elsewhere. */
 export const ICONS = {
   add: { ios: 'plus', android: 'add' },
+  sync: { ios: 'arrow.triangle.2.circlepath', android: 'cloud_sync' },
   backup: { ios: 'arrow.up.arrow.down.circle', android: 'sync_alt' },
   share: { ios: 'square.and.arrow.up', android: 'ios_share' },
   download: { ios: 'square.and.arrow.down', android: 'file_download' },
