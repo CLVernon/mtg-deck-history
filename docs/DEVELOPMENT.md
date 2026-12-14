@@ -27,6 +27,15 @@ cannot overwrite each other; the loser re-merges and pushes again. If
 something still goes wrong, the GitHub sync screen can replace either side
 with the other outright.
 
+GitHub answers contents-API reads with `Cache-Control: max-age=60`, so a
+browser (or iOS's URL cache) would otherwise hand back the file as it was
+before the app's own push, complete with the old sha, and the next write
+would be refused with 409. Every read therefore uses `cache: 'no-store'` and
+a unique `nocache` query parameter. A refused write is retried within the
+same run after a short pause, and a background run that still fails is
+retried later with a growing delay (30 s, 1, 2, then 5 minutes) until one
+succeeds.
+
 ## Layout
 
 The app is responsive rather than just stretched. Phones get a single column

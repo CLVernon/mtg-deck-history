@@ -17,7 +17,7 @@ export function SyncBanner() {
   if (status.state === 'offline' && !status.dirty) return null;
   const tone =
     status.state === 'error'
-      ? { bg: theme.badSoft, fg: theme.bad, text: `GitHub sync failed: ${status.lastError}` }
+      ? { bg: theme.badSoft, fg: theme.bad, text: `GitHub sync failed, will retry: ${status.lastError}` }
       : status.state === 'offline'
         ? { bg: theme.cardMuted, fg: theme.textSecondary, text: 'Offline · changes will sync when you are back online' }
         : { bg: theme.tintSoft, fg: theme.tint, text: 'Syncing with GitHub…' };

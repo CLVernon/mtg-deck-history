@@ -83,9 +83,20 @@ export class GitHubClient {
     return `${this.base}/contents/${encodedPath}`;
   }
 
+  /**
+   * GitHub answers reads with `Cache-Control: max-age=60`, so a browser (and
+   * iOS's URL cache) would happily hand back the file as it was before our
+   * own push for up to a minute. That stale copy carries the old blob sha,
+   * the next write is refused with 409, and the sync shows as failed. Every
+   * read therefore bypasses caches: `no-store` where fetch honours it, plus a
+   * unique query parameter everywhere else.
+   */
   private async request<T>(url: string, init: RequestInit = {}): Promise<{ status: number; body: T | null }> {
-    const res = await this.fetchImpl(url, {
+    const isRead = !init.method || init.method === 'GET';
+    const target = isRead ? `${url}${url.includes('?') ? '&' : '?'}nocache=${Date.now()}${Math.floor(Math.random() * 1e6)}` : url;
+    const res = await this.fetchImpl(target, {
       ...init,
+      cache: 'no-store',
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${this.config.token}`,
@@ -115,9 +126,11 @@ export class GitHubClient {
           ? 'Access denied. The token needs Contents: read and write on this repository.'
           : status === 404
             ? 'Not found. Check the repository name, and that the token has access to it.'
-            : status === 409
-              ? 'The file changed on GitHub since it was last read. Try again.'
-              : '';
+            : status === 409 || status === 422
+              ? 'The file changed on GitHub since it was last read; the next sync will merge it.'
+              : status >= 500
+                ? 'GitHub is having trouble; the next sync will try again.'
+                : '';
     throw new GitHubError([`GitHub returned ${status}.`, apiMessage, hint].filter(Boolean).join(' '), status);
   }
 
@@ -185,4 +198,11 @@ export function planSync(args: {
 
 export function pushCommitMessage(summary: { decks: number; matches: number }, deviceLabel: string): string {
   return `Sync: ${summary.decks} decks, ${summary.matches} matches (${deviceLabel})`;
+}
+
+/** After a failed background sync: retry after 30 s, then doubling up to 5 minutes, until a run succeeds. */
+export const RETRY_BACKOFF_MS = [30_000, 60_000, 120_000, 300_000];
+
+export function retryDelayFor(failures: number): number {
+  return RETRY_BACKOFF_MS[Math.min(Math.max(failures, 1), RETRY_BACKOFF_MS.length) - 1];
 }

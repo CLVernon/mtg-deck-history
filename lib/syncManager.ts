@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import { backupContentHash, exportBackup, importBackup, parseBackup, summarizeBackup } from './backup';
 import { emitChange, subscribeChanges } from './changes';
-import { GitHubClient, GitHubError, planSync, pushCommitMessage, type GitHubSyncConfig } from './githubSync';
+import { GitHubClient, GitHubError, planSync, pushCommitMessage, retryDelayFor, type GitHubSyncConfig } from './githubSync';
 import { mergeBackups } from './merge';
 import { isNetworkError } from './network';
 import { loadSyncConfig, loadSyncMeta, saveSyncMeta } from './syncStore';
@@ -81,7 +81,9 @@ export function deviceLabelFor(platform: string, deviceName?: string | null): st
 export async function syncNow(db: SQLiteDatabase, config: GitHubSyncConfig, deviceLabel: string): Promise<SyncOutcome> {
   const client = new GitHubClient(config);
   let lastError: unknown = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    // Give GitHub a moment to settle before re-reading after a refused write.
+    if (attempt > 0) await sleep(RETRY_DELAY_MS * attempt);
     try {
       const [meta, local] = await Promise.all([loadSyncMeta(), exportBackup(db)]);
       const localHash = backupContentHash(local);
@@ -124,12 +126,16 @@ export async function syncNow(db: SQLiteDatabase, config: GitHubSyncConfig, devi
       return { kind: 'merged', added: result.added, updated: result.updated, deleted: result.deleted, pushed: result.remoteChanged };
     } catch (e) {
       lastError = e;
-      const retryable = e instanceof GitHubError && (e.status === 409 || e.status === 422);
+      const retryable = e instanceof GitHubError && (e.status === 409 || e.status === 422 || e.status >= 500);
       if (!retryable) throw e;
     }
   }
   throw lastError;
 }
+
+const MAX_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 1500;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // ---------------------------------------------------------------------------
 // Background scheduling
@@ -152,8 +158,22 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
   let running = false;
   let queued = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let failures = 0;
   let lastForegroundRun = 0;
   let stopped = false;
+
+  const clearRetry = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+  };
+  const scheduleRetry = () => {
+    clearRetry();
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      void run(false);
+    }, retryDelayFor(failures));
+  };
 
   const run = async (force: boolean): Promise<SyncOutcome | null> => {
     if (stopped) return null;
@@ -171,9 +191,11 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       return null;
     }
     running = true;
+    clearRetry();
     setStatus({ state: 'syncing', lastError: null });
     try {
       const outcome = await syncNow(db, config, deviceLabel);
+      failures = 0;
       setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: new Date().toISOString(), dirty: false });
       return outcome;
     } catch (e) {
@@ -182,7 +204,9 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
         const dirty = e instanceof OfflineError ? e.pendingChanges : true;
         setStatus({ state: 'offline', lastError: null, lastRunAt: new Date().toISOString(), dirty });
       } else {
+        failures += 1;
         setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
+        if (!stopped) scheduleRetry();
       }
       return null;
     } finally {
@@ -237,6 +261,7 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       stopped = true;
       unsubscribe();
       if (timer) clearTimeout(timer);
+      clearRetry();
     },
   };
 }

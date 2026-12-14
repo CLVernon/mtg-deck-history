@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { encodeText } from '../lib/base64.ts';
-import { GitHubClient, GitHubError, normalizePath, parseRepoSlug, planSync } from '../lib/githubSync.ts';
+import { GitHubClient, GitHubError, normalizePath, parseRepoSlug, planSync, retryDelayFor } from '../lib/githubSync.ts';
 
 const config = { repo: 'alice/mtg-deck-history', branch: 'main', path: 'data/mtg deck.json', token: 'github_pat_x', autoSync: true };
 
 type Call = { url: string; init: RequestInit | undefined };
 
 function fakeFetch(routes: Record<string, { status: number; body?: unknown }>, calls: Call[]) {
-  return async (url: string, init?: RequestInit) => {
-    calls.push({ url, init });
+  return async (rawUrl: string, init?: RequestInit) => {
+    calls.push({ url: rawUrl, init });
+    // Reads carry a unique cache-busting parameter; routes are keyed without it.
+    const url = rawUrl.replace(/[?&]nocache=\d+$/, '');
     const key = `${init?.method ?? 'GET'} ${url}`;
     const route = routes[key] ?? routes[url];
     if (!route) throw new Error(`unexpected request ${key}`);
@@ -53,6 +55,9 @@ describe('GitHubClient', () => {
     const headers = calls[0].init?.headers as Record<string, string>;
     assert.equal(headers.Authorization, 'Bearer github_pat_x');
     assert.equal(headers['X-GitHub-Api-Version'], '2022-11-28');
+    // Reads must never come from a cache: GitHub's max-age=60 would hand back the pre-push file and its old sha.
+    assert.match(calls[0].url, /[?&]nocache=\d+$/);
+    assert.equal(calls[0].init?.cache, 'no-store');
 
     const missing = new GitHubClient(config, fakeFetch({ 'GET https://api.github.com/repos/alice/mtg-deck-history/contents/data/mtg%20deck.json?ref=main': { status: 404, body: { message: 'Not Found' } } }, []));
     assert.equal(await missing.getFile(), null);
@@ -121,5 +126,16 @@ describe('planSync', () => {
   it('merges when the remote moved, including on a first sync', () => {
     assert.equal(planSync({ remoteSha: 's2', lastSyncedSha: 's1', localHash: 'h', lastSyncedHash: 'h' }), 'merge');
     assert.equal(planSync({ remoteSha: 's1', lastSyncedSha: null, localHash: 'h', lastSyncedHash: null }), 'merge');
+  });
+});
+
+describe('retry backoff', () => {
+  it('waits longer after each failure, capped', () => {
+    assert.equal(retryDelayFor(1), 30_000);
+    assert.equal(retryDelayFor(2), 60_000);
+    assert.equal(retryDelayFor(3), 120_000);
+    assert.equal(retryDelayFor(4), 300_000);
+    assert.equal(retryDelayFor(9), 300_000);
+    assert.equal(retryDelayFor(0), 30_000);
   });
 });
