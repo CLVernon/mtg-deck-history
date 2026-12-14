@@ -33,10 +33,14 @@ jobs:
           EXPO_WEB_BASE_URL: /${{ github.event.repository.name }}
       - name: Prepare for Pages
         # 404.html lets refreshes and deep links to app routes load the SPA;
-        # .nojekyll stops Pages from hiding the _expo/ directory.
+        # .nojekyll stops Pages from hiding the _expo/ directory; sw.js makes
+        # the installed app open offline.
         run: |
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
+          node scripts/build-sw.mjs dist
+        env:
+          EXPO_WEB_BASE_URL: /${{ github.event.repository.name }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

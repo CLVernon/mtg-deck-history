@@ -51,7 +51,9 @@ Everything is stored on the device; no account or server is required.
   again whenever the app is opened; a banner on the Decks tab shows when a sync
   is running or has failed. When two devices have both changed, their data is
   merged row by row rather than one side overwriting the other (see
-  *How merging works*). The token is kept in the device keychain.
+  *How merging works*). The token is kept in the device keychain. Everything
+  works offline: changes queue on the device, the Decks tab says so, and
+  they sync by themselves as soon as a connection is back.
 - **Backup & transfer** (icon on the Decks tab) – export everything as one JSON
   file and share it (AirDrop, iCloud Drive, Google Drive, email…), then import
   it on another device. Import replaces that device's data after confirmation.
@@ -82,6 +84,8 @@ with the other outright.
 
 ```
 app.config.ts              Adds the optional web base path to app.json
+public/                    Web template (manifest, icons, service worker registration)
+scripts/build-sw.mjs       Fills %BASE_URL% and writes the offline service worker
 app/                       Expo Router screens (file = route)
   (tabs)/                  Decks · Players · Opponent decks
   deck/[deckId]/           Deck overview, edit, matches, analytics
@@ -105,6 +109,7 @@ lib/deckOptions.ts         Built-in format and archetype choices for the deck fo
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
 lib/matchFilter.ts         Match search and filter rules (unit tested)
+lib/network.ts             Tells a lost connection from a server error (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```
@@ -128,6 +133,16 @@ The app also runs on the web (`npx expo start --web`) using SQLite compiled to
 WebAssembly; `metro.config.js` contains the required `.wasm` asset and
 cross-origin isolation header settings.
 
+### Installing on a phone
+
+Open the GitHub Pages site on the phone and use **Add to Home Screen** (Safari
+share menu on iPhone, Chrome menu on Android). It installs with its own icon,
+opens full screen, and keeps working with no signal: `public/index.html`
+links a web app manifest and `scripts/build-sw.mjs` writes a service worker
+after each export that caches the whole app shell. Data lives in that
+browser's storage, so connect GitHub sync straight away to keep it safe and
+shared with other devices. For a store-style native build use EAS (above).
+
 ### GitHub Pages
 
 `.github/workflows/deploy-pages.yml` builds the web app and publishes it to
@@ -137,9 +152,12 @@ served at `https://<owner>.github.io/<repo>/`.
 
 The workflow sets `EXPO_WEB_BASE_URL=/<repo>` so bundle and asset URLs carry
 the project-site prefix (`app.config.ts` turns it into Expo's
-`experiments.baseUrl`); leave it unset for local development or a site served
-from a domain root. The web output is `single` (one `index.html`, copied to
-`404.html`) so that refreshing or deep-linking to any route loads the app.
+`experiments.baseUrl`, and `scripts/build-sw.mjs` fills the same value into
+the `%BASE_URL%` placeholders of `public/index.html`); leave it unset for
+local development or a site served from a domain root. The web output is
+`single` (one `index.html`, copied to `404.html`) so that refreshing or
+deep-linking to any route loads the app. `npm run web:build` produces the
+same output locally in `dist/`.
 
 The Pages site only hosts the app code. Data stays in the browser's own storage
 and, if GitHub sync is connected, in the private repository you choose.

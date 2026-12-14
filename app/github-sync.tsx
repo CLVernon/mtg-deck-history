@@ -138,7 +138,11 @@ export default function GitHubSyncScreen() {
       ? 'Syncing…'
       : sync.state === 'error'
         ? `Last sync failed: ${sync.lastError}`
-        : sync.dirty
+        : sync.state === 'offline'
+          ? sync.dirty
+            ? 'Offline. Changes are queued and sync as soon as you are back online.'
+            : 'Offline. Will sync when you are back online.'
+          : sync.dirty
           ? 'Changes on this device are waiting to sync.'
           : meta.lastSyncedAt
             ? 'In sync.'

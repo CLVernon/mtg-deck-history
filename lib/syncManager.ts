@@ -5,6 +5,7 @@ import { backupContentHash, exportBackup, importBackup, parseBackup, summarizeBa
 import { emitChange, subscribeChanges } from './changes';
 import { GitHubClient, GitHubError, planSync, pushCommitMessage, type GitHubSyncConfig } from './githubSync';
 import { mergeBackups } from './merge';
+import { isNetworkError } from './network';
 import { loadSyncConfig, loadSyncMeta, saveSyncMeta } from './syncStore';
 
 /**
@@ -20,8 +21,12 @@ export type SyncOutcome =
   | { kind: 'merged'; added: number; updated: number; deleted: number; pushed: boolean };
 
 export type SyncStatus = {
-  /** 'off' when no repository is connected or auto sync is disabled. */
-  state: 'off' | 'idle' | 'syncing' | 'error';
+  /**
+   * 'off' when no repository is connected or auto sync is disabled.
+   * 'offline' when the last attempt could not reach GitHub; it retries as
+   * soon as the device is back online.
+   */
+  state: 'off' | 'idle' | 'syncing' | 'offline' | 'error';
   lastOutcome: SyncOutcome | null;
   lastError: string | null;
   lastRunAt: string | null;
@@ -54,6 +59,16 @@ export function getSyncStatus(): SyncStatus {
   return status;
 }
 
+/** GitHub could not be reached; `pendingChanges` says whether local data differs from the last sync. */
+export class OfflineError extends Error {
+  pendingChanges: boolean;
+  constructor(pendingChanges: boolean, cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Offline');
+    this.name = 'OfflineError';
+    this.pendingChanges = pendingChanges;
+  }
+}
+
 export function deviceLabelFor(platform: string, deviceName?: string | null): string {
   return deviceName && deviceName.trim() !== '' ? deviceName : platform;
 }
@@ -68,8 +83,15 @@ export async function syncNow(db: SQLiteDatabase, config: GitHubSyncConfig, devi
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const [meta, local, remote] = await Promise.all([loadSyncMeta(), exportBackup(db), client.getFile()]);
+      const [meta, local] = await Promise.all([loadSyncMeta(), exportBackup(db)]);
       const localHash = backupContentHash(local);
+      let remote: Awaited<ReturnType<GitHubClient['getFile']>>;
+      try {
+        remote = await client.getFile();
+      } catch (e) {
+        if (isNetworkError(e)) throw new OfflineError(localHash !== meta.lastSyncedHash, e);
+        throw e;
+      }
       const plan = planSync({
         remoteSha: remote?.sha ?? null,
         lastSyncedSha: meta.lastSyncedSha,
@@ -121,6 +143,8 @@ type Controller = {
   runNow: () => Promise<SyncOutcome | null>;
   /** App came to the foreground: sync, throttled. */
   onForeground: () => void;
+  /** Connectivity came back: sync now if anything failed or is waiting. */
+  onOnline: () => void;
   stop: () => void;
 };
 
@@ -153,7 +177,13 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: new Date().toISOString(), dirty: false });
       return outcome;
     } catch (e) {
-      setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
+      if (e instanceof OfflineError || isNetworkError(e)) {
+        // No signal: keep the changes queued and wait for connectivity.
+        const dirty = e instanceof OfflineError ? e.pendingChanges : true;
+        setStatus({ state: 'offline', lastError: null, lastRunAt: new Date().toISOString(), dirty });
+      } else {
+        setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
+      }
       return null;
     } finally {
       running = false;
@@ -185,6 +215,10 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
     void run(false);
   };
 
+  const onOnline = () => {
+    if (status.state === 'offline' || status.state === 'error' || status.dirty) void run(false);
+  };
+
   // Initial sync shortly after launch.
   lastForegroundRun = Date.now();
   void run(false);
@@ -198,6 +232,7 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       return run(true);
     },
     onForeground,
+    onOnline,
     stop: () => {
       stopped = true;
       unsubscribe();
