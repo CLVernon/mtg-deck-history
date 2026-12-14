@@ -1,4 +1,4 @@
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
@@ -11,7 +11,8 @@ import { emitChange } from '@/lib/changes';
 import { backupToRows, CloudClient, rowsToBackup, type CloudPasskey, type CloudSyncConfig } from '@/lib/cloudSync';
 import { confirmAsync } from '@/lib/confirm';
 import { PasskeyCancelled } from '@/lib/passkey';
-import { pokeSyncController, requestSyncNow, useSyncStatus } from '@/lib/syncManager';
+import { clearTombstones } from '@/lib/repo';
+import { keepAccountData, pokeSyncController, requestSyncNow, useSyncStatus } from '@/lib/syncManager';
 import { describeOutcome, formatWhen } from '@/lib/syncStatus';
 import { clearCloudSyncConfig, loadCloudMeta, loadCloudSyncConfig, loadInstallId, markCloudFullResync, saveCloudMeta, saveCloudSyncConfig } from '@/lib/syncStore';
 
@@ -69,13 +70,15 @@ export default function AccountScreen() {
           message={message}
           onCreate={(name) =>
             run(async () => {
+              // Deletions made before this device joined an account stay on this device.
+              await clearTombstones(db);
               const created = await createAccount(name);
               pokeSyncController();
               return `Welcome, ${created.user.name}. This device’s data is being sent to your account.`;
             })
           }
-          onSignIn={() => run(() => signInAndReport(signIn))}
-          onLink={(code) => run(() => signInAndReport(() => signInWithCode(code)))}
+          onSignIn={() => run(() => signInAndReport(db, signIn))}
+          onLink={(code) => run(() => signInAndReport(db, () => signInWithCode(code)))}
         />
       </Screen>
     );
@@ -146,6 +149,32 @@ export default function AccountScreen() {
       return `Replaced the account’s data with ${summary.matches} matches from this device.`;
     });
 
+  const keepAccount = () =>
+    run(async () => {
+      const ok = await confirmAsync(
+        'Keep the account’s data?',
+        'What this device deleted in the last 15 minutes is put back in your account and comes back here and on your other devices. Nothing else changes.',
+        'Keep it',
+        false
+      );
+      if (!ok) return null;
+      const result = await keepAccountData(db, config, await loadInstallId());
+      const outcome = await requestSyncNow();
+      return `Kept the account’s data${result.restored ? ` (${result.restored} ${result.restored === 1 ? 'item' : 'items'} put back)` : ''}.${outcome ? ` ${describeOutcome(outcome)}` : ''}`;
+    });
+
+  const confirmDeletions = () =>
+    run(async () => {
+      const ok = await confirmAsync(
+        'Delete them from the account too?',
+        `${sync.lastError ?? ''} They are removed from your account and from every other device on its next sync. If you did not mean to delete them, choose “Keep the account’s data” instead.`,
+        'Delete from the account'
+      );
+      if (!ok) return null;
+      const outcome = await requestSyncNow({ force: true });
+      return outcome ? `Deleted. ${describeOutcome(outcome)}` : null;
+    });
+
   const replaceLocal = () =>
     run(async () => {
       const snapshot = await new CloudClient(config).snapshot();
@@ -180,13 +209,14 @@ export default function AccountScreen() {
 
   const signedOut = sync.state === 'error' && /sign in again|no longer exists/i.test(sync.lastError ?? '');
   const full = sync.state === 'error' && /account is full/i.test(sync.lastError ?? '');
+  const wipeRefused = sync.state === 'error' && sync.lastErrorStatus === 409;
   const statusLine =
     sync.state === 'syncing'
       ? 'Syncing…'
       : sync.state === 'error'
         ? signedOut
           ? `Signed out by the server: ${sync.lastError}`
-          : full
+          : full || wipeRefused
             ? `Sync stopped. ${sync.lastError}`
             : `Last sync failed (retrying automatically): ${sync.lastError}`
         : sync.state === 'offline'
@@ -237,6 +267,19 @@ export default function AccountScreen() {
         )}
       </Card>
 
+      {wipeRefused ? (
+        <Card>
+          <Text style={styles.stepTitle}>Deleting most of your account?</Text>
+          <Text muted style={styles.body}>
+            The server refused this device’s last sync because, with what it deleted in the last 15 minutes, it would
+            delete most of what is in your account. That is usually a mistake: a device with old copies of your decks,
+            or decks deleted here that you meant to keep. Choose what is right: keep the account’s data (everything this
+            device deleted in the last 15 minutes comes back) or go ahead with the deletions.
+          </Text>
+          <Button title="Keep the account’s data" onPress={keepAccount} disabled={busy} />
+          <Button title="Delete them from the account too" variant="danger" onPress={confirmDeletions} disabled={busy} />
+        </Card>
+      ) : null}
       {message ? (
         <View style={[styles.notice, { backgroundColor: theme.goodSoft }]}>
           <Text style={{ color: theme.good }}>{message}</Text>
@@ -319,7 +362,9 @@ export default function AccountScreen() {
   );
 }
 
-async function signInAndReport(doSignIn: () => Promise<CloudSyncConfig>): Promise<string> {
+async function signInAndReport(db: SQLiteDatabase, doSignIn: () => Promise<CloudSyncConfig>): Promise<string> {
+  // Things deleted here while signed out were never in the account; joining must not delete them there.
+  await clearTombstones(db);
   const signedIn = await doSignIn();
   const me = await new CloudClient(signedIn).me();
   pokeSyncController();

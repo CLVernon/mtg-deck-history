@@ -218,6 +218,25 @@ and tap **Sync everything again**: the device fetches the whole account
 and the merge keeps the fuller copy of anything that differs. The same
 screen can also replace either side with the other outright.
 
+### A guard against wiping the account
+
+Deleting a deck on one device deletes it everywhere, which is normally what
+you want. But a device that still holds old copies of your decks, or one
+where you deleted decks you meant to keep, would wipe every other device on
+its next sync. So the server refuses a sync when a device's deletions of the
+last 15 minutes would remove most of what is in your account (five items or
+more, and at least half of them), and the pill along the bottom says sync
+is paused. Open **Account & sync** and choose: **Keep the account's data**
+puts back everything that device deleted in the last 15 minutes, in the
+account and on every device, or **Delete them from the account too** goes
+ahead (and deleting more in the next 15 minutes is not questioned again).
+Deleting one deck and its matches stays under the bar unless it is most of
+what you have.
+
+Deletions made on a device before it joins an account stay on that device:
+clearing out sample data or a stale copy and then entering a link code does
+not delete anything from the account.
+
 ## Backups
 
 **Backup & transfer** exports everything as a single file you can share or
@@ -254,6 +273,9 @@ needs a connection.
 - **Lost the device?** If you had an account, install the app on a new
   device and sign in with a passkey from another device, or with a link code
   shown on one; everything comes back. A backup file restores the rest.
+- **"Sync paused" after adding a device.** That device was about to delete
+  most of your account, see [the guard](#a-guard-against-wiping-the-account).
+  On it, open **Account & sync** and tap **Keep the account's data**.
 
 ## Feedback
 

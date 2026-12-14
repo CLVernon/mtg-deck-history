@@ -35,7 +35,8 @@ export function formatLinkCode(code: string): string {
   return c.length === LINK_CODE_LENGTH ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
 }
 
-export type SyncRequest = { device: string; cursor: number; push: SyncRow[]; limit?: number };
+/** `force` applies a push whose deletions would remove most of the account, which the server otherwise refuses (409). */
+export type SyncRequest = { device: string; cursor: number; push: SyncRow[]; limit?: number; force?: boolean };
 export type SyncResponse = { rows: SyncRow[]; next: number; more: boolean; accepted: number };
 
 export type CloudSyncMeta = {
@@ -46,9 +47,11 @@ export type CloudSyncMeta = {
   /** Push every row next time (first sync, after importing a backup, or on request). */
   fullPush: boolean;
   lastSyncedAt: string | null;
+  /** Until when pushes carry `force`: the user confirmed deletions the server refused as a wipe, and the next few must not be refused again. */
+  forceUntil?: string | null;
 };
 
-export const emptyCloudMeta: CloudSyncMeta = { cursor: 0, pushedUpTo: null, fullPush: true, lastSyncedAt: null };
+export const emptyCloudMeta: CloudSyncMeta = { cursor: 0, pushedUpTo: null, fullPush: true, lastSyncedAt: null, forceUntil: null };
 
 export type SyncRowKind = TombstoneKind;
 export type SyncRow = { kind: SyncRowKind; uid: string; updated_at: string; deleted: 0 | 1; payload: string };
@@ -150,6 +153,10 @@ export class CloudClient {
   }
   replace(device: string, rows: SyncRow[]): Promise<{ accepted: number; seq: number }> {
     return this.request('POST', '/replace', { device, rows });
+  }
+  /** Undoes what this device deleted from the account in the last quarter of an hour. */
+  restoreDeletions(device: string): Promise<{ restored: number; seq: number }> {
+    return this.request('POST', '/restore', { device });
   }
   snapshot(): Promise<{ rows: SyncRow[]; seq: number }> {
     return this.request('GET', '/snapshot');

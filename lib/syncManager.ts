@@ -6,6 +6,7 @@ import { emitChange, subscribeChanges } from './changes';
 import { changedSince, CloudClient, CloudError, rowsToBackup, type CloudSyncConfig, type SyncRow } from './cloudSync';
 import { mergeBackups } from './merge';
 import { isNetworkError } from './network';
+import { clearTombstones } from './repo';
 import { retryDelayFor } from './syncStatus';
 import { forgetLegacySync, loadCloudMeta, loadCloudSyncConfig, loadInstallId, loadLastSyncedAt, saveCloudMeta } from './syncStore';
 
@@ -30,6 +31,10 @@ export type SyncStatus = {
   state: 'off' | 'idle' | 'syncing' | 'offline' | 'error';
   lastOutcome: SyncOutcome | null;
   lastError: string | null;
+  /** HTTP status of the failure behind `lastError` when the server answered, else null. */
+  lastErrorStatus: number | null;
+  /** The failure needs the user (sign in again, free up room, confirm deletions): no automatic retry. */
+  needsUser: boolean;
   lastRunAt: string | null;
   /** When this device last completed a sync, from the saved sync state; survives restarts. */
   lastSyncedAt: string | null;
@@ -37,7 +42,7 @@ export type SyncStatus = {
   dirty: boolean;
 };
 
-let status: SyncStatus = { state: 'off', lastOutcome: null, lastError: null, lastRunAt: null, lastSyncedAt: null, dirty: false };
+let status: SyncStatus = { state: 'off', lastOutcome: null, lastError: null, lastErrorStatus: null, needsUser: false, lastRunAt: null, lastSyncedAt: null, dirty: false };
 const listeners = new Set<() => void>();
 
 function setStatus(patch: Partial<SyncStatus>) {
@@ -74,6 +79,11 @@ export class OfflineError extends Error {
 
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 1500;
+
+/** `force` confirms deletions the server refused as a likely wipe (409). */
+export type SyncOptions = { force?: boolean };
+/** After a forced push, later pushes stay forced this long, so deleting one more thing is not refused again. */
+const FORCE_WINDOW_MS = 15 * 60 * 1000;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -82,7 +92,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * devices wrote since this device's cursor, then merge that in. Retries
  * when the Worker returns 5xx.
  */
-export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, installId: string): Promise<SyncOutcome> {
+export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, installId: string, options: SyncOptions = {}): Promise<SyncOutcome> {
   const client = new CloudClient(config);
   let lastError: unknown = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -92,13 +102,14 @@ export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, 
       const started = new Date().toISOString();
       const [meta, local] = await Promise.all([loadCloudMeta(), exportBackup(db)]);
       const toPush = changedSince(local, meta.fullPush ? null : meta.pushedUpTo);
+      const force = options.force === true || (meta.forceUntil !== null && meta.forceUntil !== undefined && meta.forceUntil > started);
 
       const pulled: SyncRow[] = [];
       let cursor = meta.cursor;
       try {
         let push = toPush;
         for (let more = true; more; ) {
-          const page = await client.sync({ device: installId, cursor, push });
+          const page = await client.sync({ device: installId, cursor, push, ...(force && push.length > 0 ? { force: true } : {}) });
           pulled.push(...page.rows);
           cursor = page.next;
           more = page.more;
@@ -122,7 +133,8 @@ export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, 
           emitChange('replaced');
         }
       }
-      await saveCloudMeta({ cursor, pushedUpTo: started, fullPush: false, lastSyncedAt: new Date().toISOString() });
+      const forceUntil = options.force ? new Date(Date.now() + FORCE_WINDOW_MS).toISOString() : (meta.forceUntil ?? null);
+      await saveCloudMeta({ cursor, pushedUpTo: started, fullPush: false, lastSyncedAt: new Date().toISOString(), forceUntil });
 
       if (pulled.length === 0 && toPush.length === 0) return { kind: 'nothing' };
       if (pulled.length === 0) return { kind: 'pushed', matches: toPush.filter((r) => r.kind === 'match' && r.deleted === 0).length };
@@ -136,6 +148,27 @@ export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, 
   throw lastError;
 }
 
+/**
+ * The way out of a refused wipe (409): put back what this device deleted
+ * from the account in the last quarter of an hour, forget this device's
+ * deletions, and merge the whole account into this device. A snapshot
+ * rather than a pull, because the server never sends a device its own rows
+ * and the refused deletions were of rows this device had pushed.
+ */
+export async function keepAccountData(db: SQLiteDatabase, config: CloudSyncConfig, installId: string): Promise<{ restored: number }> {
+  const client = new CloudClient(config);
+  const { restored } = await client.restoreDeletions(installId);
+  await clearTombstones(db);
+  const [snapshot, local, meta] = await Promise.all([client.snapshot(), exportBackup(db), loadCloudMeta()]);
+  const result = mergeBackups(local, rowsToBackup(snapshot.rows));
+  if (result.localChanged) {
+    await importBackup(db, result.merged);
+    emitChange('replaced');
+  }
+  await saveCloudMeta({ ...meta, cursor: snapshot.seq });
+  return { restored };
+}
+
 // ---------------------------------------------------------------------------
 // Background scheduling
 // ---------------------------------------------------------------------------
@@ -147,7 +180,7 @@ const FOREGROUND_THROTTLE_MS = 60_000;
 
 type Controller = {
   /** Sync right away (manual "Sync now"); runs even when auto sync is off. */
-  runNow: () => Promise<SyncOutcome | null>;
+  runNow: (options?: SyncOptions) => Promise<SyncOutcome | null>;
   /** App came to the foreground: sync, throttled. */
   onForeground: () => void;
   /** Connectivity came back: sync now if anything failed or is waiting. */
@@ -177,7 +210,7 @@ export function startSyncController(db: SQLiteDatabase): Controller {
     }, retryDelayFor(failures));
   };
 
-  const run = async (force: boolean): Promise<SyncOutcome | null> => {
+  const run = async (manual: boolean, options: SyncOptions = {}): Promise<SyncOutcome | null> => {
     if (stopped) return null;
     if (running) {
       queued = true;
@@ -188,15 +221,15 @@ export function startSyncController(db: SQLiteDatabase): Controller {
       setStatus({ state: 'off' });
       return null;
     }
-    if (!config.autoSync && !force) {
+    if (!config.autoSync && !manual) {
       setStatus({ state: 'off' });
       return null;
     }
     running = true;
     clearRetry();
-    setStatus({ state: 'syncing', lastError: null });
+    setStatus({ state: 'syncing', lastError: null, lastErrorStatus: null, needsUser: false });
     try {
-      const outcome = await cloudSyncNow(db, config, await loadInstallId());
+      const outcome = await cloudSyncNow(db, config, await loadInstallId(), options);
       failures = 0;
       const now = new Date().toISOString();
       setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: now, lastSyncedAt: now, dirty: false });
@@ -208,9 +241,15 @@ export function startSyncController(db: SQLiteDatabase): Controller {
         setStatus({ state: 'offline', lastError: null, lastRunAt: new Date().toISOString(), dirty });
       } else {
         failures += 1;
-        setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
-        // A rejected session, a deleted account or a full account will not fix itself; wait for the user.
-        const needsUser = e instanceof CloudError && (e.status === 401 || e.status === 404 || e.status === 413);
+        // A rejected session, a deleted account, a full account or a refused wipe will not fix itself; wait for the user.
+        const needsUser = e instanceof CloudError && (e.status === 401 || e.status === 404 || e.status === 409 || e.status === 413);
+        setStatus({
+          state: 'error',
+          lastError: e instanceof Error ? e.message : String(e),
+          lastErrorStatus: e instanceof CloudError ? e.status : null,
+          needsUser,
+          lastRunAt: new Date().toISOString(),
+        });
         if (!stopped && !needsUser) scheduleRetry();
       }
       return null;
@@ -256,12 +295,12 @@ export function startSyncController(db: SQLiteDatabase): Controller {
     .then(() => run(false));
 
   return {
-    runNow: () => {
+    runNow: (options: SyncOptions = {}) => {
       if (timer) {
         clearTimeout(timer);
         timer = null;
       }
-      return run(true);
+      return run(true, options);
     },
     onForeground,
     onOnline,
@@ -279,8 +318,8 @@ let activeController: Controller | null = null;
 export function setActiveSyncController(c: Controller | null) {
   activeController = c;
 }
-export function requestSyncNow(): Promise<SyncOutcome | null> {
-  return activeController ? activeController.runNow() : Promise.resolve(null);
+export function requestSyncNow(options: SyncOptions = {}): Promise<SyncOutcome | null> {
+  return activeController ? activeController.runNow(options) : Promise.resolve(null);
 }
 /** Call after connecting/disconnecting so the controller picks the config up. */
 export function pokeSyncController(): void {

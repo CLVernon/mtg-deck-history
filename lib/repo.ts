@@ -33,6 +33,15 @@ async function tombstone(db: SQLiteDatabase, kind: TombstoneKind, uids: string[]
   }
 }
 
+/**
+ * Forgets every deletion this device recorded. Called when the device joins
+ * an account, so things deleted here before it was signed in (stale copies,
+ * sample data, an old backup) are not deleted from the account too.
+ */
+export async function clearTombstones(db: SQLiteDatabase): Promise<void> {
+  await db.runAsync('DELETE FROM tombstones');
+}
+
 async function uidsWhere(db: SQLiteDatabase, sql: string, ...params: (string | number)[]): Promise<string[]> {
   const rows = await db.getAllAsync<{ uid: string }>(sql, ...params);
   return rows.map((r) => r.uid);

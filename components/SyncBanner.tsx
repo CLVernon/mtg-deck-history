@@ -19,7 +19,7 @@ export function SyncBanner() {
   if (!visible) return null;
   const tone =
     status.state === 'error'
-      ? { bg: theme.badSoft, fg: theme.bad, text: `Sync failed, will retry: ${status.lastError}` }
+      ? { bg: theme.badSoft, fg: theme.bad, text: status.needsUser ? `${status.lastError} Tap to sort it out.` : `Sync failed, will retry: ${status.lastError}` }
       : status.state === 'offline'
         ? { bg: theme.cardMuted, fg: theme.textSecondary, text: 'Offline · changes will sync when you are back online' }
         : { bg: theme.tintSoft, fg: theme.tint, text: 'Syncing…' };

@@ -3,6 +3,8 @@ export type SyncStatusLike = {
   state: 'off' | 'idle' | 'syncing' | 'offline' | 'error';
   dirty: boolean;
   lastSyncedAt: string | null;
+  /** The last failure waits for the user instead of retrying. */
+  needsUser?: boolean;
 };
 
 /** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", or the date once it is over a week old. */
@@ -32,7 +34,7 @@ export function syncSummary(status: SyncStatusLike, now: number = Date.now()): s
     case 'offline':
       return `Offline${status.dirty ? ' · changes waiting' : ''} · ${synced}`;
     case 'error':
-      return `Sync failed, will retry · ${synced}`;
+      return status.needsUser ? `Sync paused, needs you · ${synced}` : `Sync failed, will retry · ${synced}`;
     default:
       return status.dirty ? `Changes waiting · ${synced}` : `Connected · ${synced}`;
   }

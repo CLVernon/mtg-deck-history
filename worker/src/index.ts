@@ -12,10 +12,15 @@
  *
  * Signed in (`Authorization: Bearer <token>` from the calls above):
  *   GET    /me                                  → { user, passkeys, rows, cap, seq }
- *   POST   /sync { device, cursor, push, limit }
+ *   POST   /sync { device, cursor, push, limit, force? }
  *          Stores `push` (newest `updated_at` wins), then returns rows other
  *          devices wrote after `cursor`: { rows, next, more, accepted }.
- *          One request and one database round trip per sync.
+ *          One request and one database round trip per sync. A push whose
+ *          deletions, with the device's deletions of the last 15 minutes,
+ *          would remove most of the account is refused with 409 unless
+ *          `force` is true (see WIPE_MIN_ROWS).
+ *   POST   /restore { device }                  → { restored, seq }: undeletes what this device
+ *                                                 deleted in the last 15 minutes, re-stamped now
  *   GET    /snapshot                            → every row of the user
  *   POST   /replace { device, rows }            → wipe the user's rows, store these
  *                                                 (minus tombstones older than 90 days)
@@ -90,6 +95,20 @@ const MAX_PASSKEYS = 10;
  */
 const DEFAULT_MAX_ROWS = 25_000;
 const TOMBSTONE_KEEP_DAYS = 90;
+/**
+ * A push is refused (409) when its deletions, together with what the same
+ * device deleted in the last WIPE_WINDOW_MS, would remove at least
+ * WIPE_MIN_ROWS of the account's live rows and at least WIPE_FRACTION of
+ * them, unless the request says `force`. A device that holds stale copies
+ * and deletes them, or one whose user deletes decks they meant to keep,
+ * would otherwise wipe every device on the next sync; the window catches
+ * decks deleted one after another, which reach the server as separate
+ * pushes. Deleting one deck with its matches stays under the bar for
+ * anyone with a few decks. /restore undoes the window's deletions.
+ */
+const WIPE_MIN_ROWS = 5;
+const WIPE_FRACTION = 0.5;
+const WIPE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_NAME = 60;
 /** Statements per D1 batch; each upsert binds 7 values. */
 const CHUNK = 50;
@@ -101,11 +120,13 @@ const LINK_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 365;
 
 /**
- * Newest `updated_at` wins; a deletion also wins a tie. The row's `seq` is
- * the user's next sequence number (one probe of rows_user_seq). The insert
- * is skipped when the user no longer exists, so a stale token cannot
- * recreate a deleted account's data, and when the account is at its row
- * cap unless the row already exists (an update adds nothing). ?8 is the cap.
+ * Newest `updated_at` wins; a deletion also wins a tie. A deletion keeps the
+ * row's last payload (devices are sent '{}' for it, see ROW_COLUMNS) so a
+ * mistaken wipe can be undone on the server. The row's `seq` is the user's
+ * next sequence number (one probe of rows_user_seq). The insert is skipped
+ * when the user no longer exists, so a stale token cannot recreate a
+ * deleted account's data, and when the account is at its row cap unless the
+ * row already exists (an update adds nothing). ?8 is the cap.
  */
 const UPSERT = `
 INSERT INTO rows (user_id, kind, uid, updated_at, deleted, payload, seq, device)
@@ -117,14 +138,23 @@ WHERE EXISTS (
 ON CONFLICT (user_id, kind, uid) DO UPDATE SET
   updated_at = excluded.updated_at,
   deleted = excluded.deleted,
-  payload = excluded.payload,
+  payload = CASE WHEN excluded.deleted = 1 THEN rows.payload ELSE excluded.payload END,
   seq = excluded.seq,
   device = excluded.device
 WHERE excluded.updated_at > rows.updated_at
    OR (excluded.deleted = 1 AND rows.deleted = 0 AND excluded.updated_at >= rows.updated_at)`;
 
-const PULL = 'SELECT kind, uid, updated_at, deleted, payload, seq FROM rows WHERE user_id = ?1 AND seq > ?2 AND device <> ?3 ORDER BY seq LIMIT ?4';
+/** A row as devices see it: a deleted row's kept payload stays on the server. */
+const ROW_COLUMNS = "kind, uid, updated_at, deleted, CASE WHEN deleted = 1 THEN '{}' ELSE payload END AS payload";
+const PULL = `SELECT ${ROW_COLUMNS}, seq FROM rows WHERE user_id = ?1 AND seq > ?2 AND device <> ?3 ORDER BY seq LIMIT ?4`;
 const MAX_SEQ = 'SELECT COALESCE(MAX(seq), 0) AS seq FROM rows WHERE user_id = ?1';
+const LIVE_STAMP = 'SELECT updated_at FROM rows WHERE user_id = ?1 AND kind = ?2 AND uid = ?3 AND deleted = 0';
+const RECENT_DELETIONS = 'SELECT COUNT(*) AS n FROM rows WHERE user_id = ?1 AND deleted = 1 AND updated_at >= ?2 AND device = ?3';
+/** Brings a device's recent deletions back, stamped now so every device adopts them, past every cursor, from no device so all pull them. */
+const RESTORABLE = "user_id = ?1 AND deleted = 1 AND updated_at >= ?2 AND device = ?3 AND payload <> '{}'";
+const RESTORE = `UPDATE rows SET deleted = 0, updated_at = ?4, payload = json_set(payload, '$.updated_at', ?4),
+  seq = seq + (SELECT COALESCE(MAX(seq), 0) FROM rows WHERE user_id = ?1), device = ''
+  WHERE ${RESTORABLE}`;
 
 class HttpError extends Error {
   status: number;
@@ -160,6 +190,7 @@ export default {
       if (route === 'POST /sync') return withCors(await sync(env, user, request));
       if (route === 'GET /snapshot') return withCors(await snapshot(env, user));
       if (route === 'POST /replace') return withCors(await replace(env, user, request));
+      if (route === 'POST /restore') return withCors(await restore(env, user, request));
       if (route === 'POST /link/code') return withCors(await createLinkCode(env, user));
       if (route === 'POST /passkeys/options') return withCors(await addPasskeyOptions(env, user, request));
       if (route === 'POST /passkeys') return withCors(await addPasskey(env, user, request));
@@ -510,12 +541,67 @@ function readRows(value: unknown, max: number): SyncRow[] {
   return rows;
 }
 
+/**
+ * Refuses a push whose tombstones, with the device's deletions of the last
+ * WIPE_WINDOW_MS, would delete most of the account (see WIPE_MIN_ROWS).
+ * Only a push with tombstones pays for the check: one primary-key read per
+ * tombstone, in batches, one indexed count of the device's recent
+ * deletions and one primary-key read of the live count. Tombstones that
+ * match no live row (already applied, or older than the server's copy, as
+ * in a full re-push) do not count.
+ */
+async function refuseWipe(env: Env, userId: string, device: string, push: SyncRow[]): Promise<void> {
+  const tombstones = push.filter((r) => r.deleted === 1);
+  if (tombstones.length === 0) return;
+  const stamps: { updated_at: string }[][] = [];
+  for (let i = 0; i < tombstones.length; i += CHUNK) {
+    const results = await env.DB.batch(tombstones.slice(i, i + CHUNK).map((t) => env.DB.prepare(LIVE_STAMP).bind(userId, t.kind, t.uid)));
+    for (const r of results) stamps.push(r.results as { updated_at: string }[]);
+  }
+  const wiping = tombstones.filter((t, i) => stamps[i].some((row) => t.updated_at >= row.updated_at)).length;
+  if (wiping === 0) return;
+  const [recentRow, account] = await env.DB.batch([
+    env.DB.prepare(RECENT_DELETIONS).bind(userId, windowStart(), device),
+    env.DB.prepare('SELECT live_count FROM users WHERE id = ?1').bind(userId),
+  ]);
+  const recent = (recentRow.results as { n: number }[])[0]?.n ?? 0;
+  const live = (account.results as { live_count: number }[])[0]?.live_count ?? 0;
+  if (wouldWipe(wiping + recent, live + recent)) throw new HttpError(409, wipeMessage(wiping + recent, live + recent));
+}
+
+function windowStart(): string {
+  return new Date(Date.now() - WIPE_WINDOW_MS).toISOString();
+}
+
+function wouldWipe(deleting: number, had: number): boolean {
+  return deleting >= WIPE_MIN_ROWS && deleting >= had * WIPE_FRACTION;
+}
+
+function wipeMessage(deleting: number, had: number): string {
+  return `Sync paused: this device would delete ${deleting} of the ${had} items in your account.`;
+}
+
+/** Undoes what this device deleted in the last WIPE_WINDOW_MS (the way out of a refused wipe). */
+async function restore(env: Env, user: { id: string }, request: Request): Promise<Response> {
+  const body = await readBody<{ device?: unknown }>(request);
+  const device = typeof body.device === 'string' ? body.device.slice(0, 64) : '';
+  const now = new Date().toISOString();
+  const since = windowStart();
+  const [count, , seq] = await env.DB.batch([
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM rows WHERE ${RESTORABLE}`).bind(user.id, since, device),
+    env.DB.prepare(RESTORE).bind(user.id, since, device, now),
+    env.DB.prepare(MAX_SEQ).bind(user.id),
+  ]);
+  return json({ restored: (count.results as { n: number }[])[0]?.n ?? 0, seq: (seq.results as { seq: number }[])[0]?.seq ?? 0 });
+}
+
 async function sync(env: Env, user: { id: string }, request: Request): Promise<Response> {
-  const body = await readBody<{ device?: unknown; cursor?: unknown; push?: unknown; limit?: unknown }>(request);
+  const body = await readBody<{ device?: unknown; cursor?: unknown; push?: unknown; limit?: unknown; force?: unknown }>(request);
   const device = typeof body.device === 'string' ? body.device.slice(0, 64) : '';
   const cursor = Math.max(0, Number(body.cursor ?? 0) || 0);
   const limit = Math.min(MAX_PAGE, Math.max(1, Number(body.limit ?? DEFAULT_PAGE) || DEFAULT_PAGE));
   const push = body.push === undefined ? [] : readRows(body.push, MAX_PUSH);
+  if (body.force !== true) await refuseWipe(env, user.id, device, push);
 
   // Writes first, then the read, all in one transaction and one round trip
   // when the push is small. The pull leaves out this device's own rows.
@@ -566,7 +652,7 @@ async function replace(env: Env, user: { id: string }, request: Request): Promis
 
 async function snapshot(env: Env, user: { id: string }): Promise<Response> {
   const [rows, seq] = await env.DB.batch([
-    env.DB.prepare('SELECT kind, uid, updated_at, deleted, payload FROM rows WHERE user_id = ?1 ORDER BY seq').bind(user.id),
+    env.DB.prepare(`SELECT ${ROW_COLUMNS} FROM rows WHERE user_id = ?1 ORDER BY seq`).bind(user.id),
     env.DB.prepare(MAX_SEQ).bind(user.id),
   ]);
   return json({ rows: rows.results, seq: (seq.results as { seq: number }[])[0]?.seq ?? 0 });

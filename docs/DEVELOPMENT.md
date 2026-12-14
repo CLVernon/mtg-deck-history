@@ -29,11 +29,47 @@ sync was removed in December 2026; its settings keys are cleared on launch.
   sync pushes every row; "Sync everything again" also resets the cursor so
   the whole account is pulled and merged.
 
+  Wipe guard: a push whose tombstones, together with the tombstones the
+  same device wrote in the last 15 minutes (`WIPE_WINDOW_MS`), would delete
+  at least `WIPE_MIN_ROWS` (5) live rows and at least half of what the
+  account had at the start of the window is refused with 409 unless the
+  request carries `force: true`. The window matters because decks deleted
+  one after another reach the server as separate pushes. Only a push with
+  tombstones pays for the check: one primary-key read per tombstone (in
+  batches), one indexed count of the device's recent tombstones
+  (`rows_user_deleted_at`) and one read of `users.live_count`, which
+  triggers keep (migration 0004). Tombstones that match no live row
+  (already applied, or older than the server's copy, as in a full re-push)
+  do not count. The client treats 409 like 401/413 (no retry) and the
+  account screen offers two ways out: "Keep the account's data" calls
+  `POST /restore { device }`, which undeletes the device's tombstones of
+  the window (re-stamped now, `seq` bumped past every cursor, device
+  cleared so every device pulls them), then clears local tombstones and
+  merges a `/snapshot` into the device (`keepAccountData` in
+  `lib/syncManager.ts`; a pull would not do, since the server never sends a
+  device its own rows); "Delete them from the account too" syncs with
+  `force` and keeps forcing for 15 minutes (`forceUntil` in the sync meta)
+  so the next small deletion is not refused by the same window. The client
+  also clears its `tombstones` table when it creates, signs in to or links
+  an account, so deletions made while signed out never reach the account.
+
+  A deletion keeps the row's last `payload` on the server (the upsert only
+  flips `deleted`; `/sync` and `/snapshot` send `{}` for deleted rows), so a
+  wipe that gets through can be undone by hand with the same statement
+  `/restore` uses, without its device and time limits: `UPDATE rows SET
+  deleted = 0, updated_at = <now>, payload = json_set(payload,
+  '$.updated_at', <now>), seq = seq + <max seq>, device = '' WHERE user_id
+  = ? AND deleted = 1 AND ...`. A stamp newer than the devices' tombstones
+  brings the rows back through the normal merge and the `seq` bump puts
+  them past every device's cursor. D1 Time Travel (`npx wrangler d1
+  time-travel info --timestamp=...` then `restore`) is the fallback, at the
+  cost of every other account's writes since that point.
+
   Free-tier budget: a sync that finds nothing new costs one Worker request
   and one index probe; a change costs one row write per row. The client
   debounces edits for 5 s and re-pulls on foreground at most once a minute.
-  A rejected session (401), deleted account (404) or full account (413)
-  stops the retry loop.
+  A rejected session (401), deleted account (404), refused wipe (409) or
+  full account (413) stops the retry loop.
 
   Row cap: `users.row_count` is kept by INSERT/DELETE triggers on `rows`
   (an upsert that only updates fires neither), so the cap (`MAX_ROWS` var,

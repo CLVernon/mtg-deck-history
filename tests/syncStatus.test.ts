@@ -25,6 +25,10 @@ describe('menu sync summary', () => {
   it('says when sync is not set up', () => {
     assert.equal(syncSummary({ ...base, state: 'off' }, NOW), 'Not set up');
   });
+  it('tells a failure that retries from one that waits for the user', () => {
+    assert.equal(syncSummary({ ...base, state: 'error' }, NOW), 'Sync failed, will retry · last synced 5 min ago');
+    assert.equal(syncSummary({ ...base, state: 'error', needsUser: true }, NOW), 'Sync paused, needs you · last synced 5 min ago');
+  });
   it('shows the last sync time when healthy, and pending changes', () => {
     assert.equal(syncSummary(base, NOW), 'Connected · last synced 5 min ago');
     assert.equal(syncSummary({ ...base, dirty: true }, NOW), 'Changes waiting · last synced 5 min ago');
