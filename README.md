@@ -98,6 +98,7 @@ in `components/ui.tsx`.
 
 ```
 app.config.ts              Adds the optional web base path to app.json
+assets/logo/               Logo source (SVG): the five-colour ring around a results card
 public/                    Web template (manifest, icons, service worker registration)
 scripts/build-sw.mjs       Fills %BASE_URL% and writes the offline service worker
 app/                       Expo Router screens (file = route)
