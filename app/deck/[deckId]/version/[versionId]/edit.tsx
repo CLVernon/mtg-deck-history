@@ -33,7 +33,7 @@ export default function EditVersionScreen() {
   };
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <VersionForm
         initial={version}
         submitLabel="Save changes"

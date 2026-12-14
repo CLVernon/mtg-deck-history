@@ -86,7 +86,7 @@ export default function BackupScreen() {
   if (!current) return <Loading />;
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <Text muted>
         Your data lives on this device. To use the app on several devices, sync through a private GitHub repository, or
         move a backup file by hand.

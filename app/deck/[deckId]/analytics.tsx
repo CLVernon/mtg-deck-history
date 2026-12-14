@@ -1,10 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { PlayDrawCard, RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
 import { Text } from '@/components/Themed';
-import { Card, Chip, ChipRow, EmptyState, Loading, Screen, SectionTitle } from '@/components/ui';
+import { Card, Chip, ChipRow, EmptyState, Grid, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { currentStreak, groupBy, summarize } from '@/lib/analytics';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
@@ -54,7 +54,7 @@ export default function DeckAnalyticsScreen() {
   const scope = selectedVersion ? versionName(selectedVersion) : 'all versions';
 
   return (
-    <Screen>
+    <Screen width="wide">
       <Stack.Screen options={{ title: `${data.deck?.name ?? 'Deck'} analytics` }} />
       <ChipRow>
         <Chip label="All versions" selected={versionId === null} onPress={() => setVersionId(null)} />
@@ -73,8 +73,10 @@ export default function DeckAnalyticsScreen() {
       ) : (
         <>
           <RecordTiles record={record} />
-          <RecentForm matches={filtered} />
-          <PlayDrawCard matches={filtered} />
+          <Grid min={360}>
+            <RecentForm matches={filtered} />
+            <PlayDrawCard matches={filtered} />
+          </Grid>
           {streak && streak.length > 1 ? (
             <Text muted style={styles.caption}>
               Current streak: {streak.length} {streak.outcome === 'W' ? 'wins' : streak.outcome === 'L' ? 'losses' : 'draws'}{' '}
@@ -94,30 +96,36 @@ export default function DeckAnalyticsScreen() {
             </>
           ) : null}
 
-          <SectionTitle>By opponent deck</SectionTitle>
-          <Card>
-            <RecordBarList
-              groups={byOpponentDeck}
-              onPressGroup={(g) =>
-                g.key === '' ? undefined : router.push({ pathname: '/opponent-deck/[name]', params: { name: g.label } })
-              }
-            />
-          </Card>
-
-          <SectionTitle>By event</SectionTitle>
-          <Card>
-            <RecordBarList groups={byEvent} />
-          </Card>
-
-          <SectionTitle>By opponent</SectionTitle>
-          <Card>
-            <RecordBarList
-              groups={byPlayer}
-              onPressGroup={(g) =>
-                g.key === '' ? undefined : router.push({ pathname: '/player/[name]', params: { name: g.label } })
-              }
-            />
-          </Card>
+          <Grid min={400} gap={20}>
+            <View style={styles.section}>
+              <SectionTitle>By opponent deck</SectionTitle>
+              <Card>
+                <RecordBarList
+                  groups={byOpponentDeck}
+                  onPressGroup={(g) =>
+                    g.key === '' ? undefined : router.push({ pathname: '/opponent-deck/[name]', params: { name: g.label } })
+                  }
+                />
+              </Card>
+            </View>
+            <View style={styles.section}>
+              <SectionTitle>By opponent</SectionTitle>
+              <Card>
+                <RecordBarList
+                  groups={byPlayer}
+                  onPressGroup={(g) =>
+                    g.key === '' ? undefined : router.push({ pathname: '/player/[name]', params: { name: g.label } })
+                  }
+                />
+              </Card>
+            </View>
+            <View style={styles.section}>
+              <SectionTitle>By event</SectionTitle>
+              <Card>
+                <RecordBarList groups={byEvent} />
+              </Card>
+            </View>
+          </Grid>
         </>
       )}
     </Screen>
@@ -126,4 +134,5 @@ export default function DeckAnalyticsScreen() {
 
 const styles = StyleSheet.create({
   caption: { fontSize: 13 },
+  section: { gap: 12 },
 });

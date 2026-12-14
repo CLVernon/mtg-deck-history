@@ -22,7 +22,7 @@ export default function EditGuideEntryScreen() {
   if (!data?.entry) return <Loading />;
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <GuideEntryForm
         initial={data.entry}
         submitLabel="Save plan"

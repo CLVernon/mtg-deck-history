@@ -1,21 +1,29 @@
+import { Tabs } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
-import { Tabs } from 'expo-router';
 
 import { symbolName } from '@/components/icons';
+import { SideNav } from '@/components/SideNav';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme];
+  const bp = useBreakpoint();
+  const headerShown = useClientOnlyValue(false, true);
 
   return (
     <Tabs
+      tabBar={bp.wide ? (props) => <SideNav {...props} /> : undefined}
       screenOptions={{
         tabBarActiveTintColor: palette.tabIconSelected,
         tabBarInactiveTintColor: palette.tabIconDefault,
-        headerShown: useClientOnlyValue(false, true),
+        // Wide screens get the side rail and a page title inside each screen.
+        headerShown: headerShown && !bp.wide,
+        tabBarPosition: bp.wide ? 'left' : 'bottom',
+        tabBarStyle: bp.wide ? undefined : { borderTopColor: palette.border, backgroundColor: palette.rail },
       }}>
       <Tabs.Screen
         name="index"

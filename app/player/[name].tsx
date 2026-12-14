@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { MatchRow } from '@/components/MatchRow';
 import { PlayDrawCard, RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
-import { Card, EmptyState, Loading, Screen, SectionTitle } from '@/components/ui';
+import { Card, EmptyState, Loading, Screen, SectionTitle, Split } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { groupBy, summarize } from '@/lib/analytics';
 import { listMatchesForOpponent } from '@/lib/repo';
@@ -24,50 +24,56 @@ export default function PlayerScreen() {
   if (loading || !matches) return <Loading />;
 
   return (
-    <Screen>
+    <Screen width="wide">
       <Stack.Screen options={{ title: name ?? 'Player' }} />
       {matches.length === 0 ? (
-        <EmptyState title="No matches against this player" />
+        <EmptyState icon="players" title="No matches against this player" />
       ) : (
-        <>
-          <RecordTiles record={record} />
-          <RecentForm matches={matches} />
-          <PlayDrawCard matches={matches} />
-
-          <SectionTitle>Their decks</SectionTitle>
-          <Card>
-            <RecordBarList
-              groups={byTheirDeck}
-              onPressGroup={(g) =>
-                g.key === '' ? undefined : router.push({ pathname: '/opponent-deck/[name]', params: { name: g.label } })
-              }
-            />
-          </Card>
-
-          <SectionTitle>My decks</SectionTitle>
-          <Card>
-            <RecordBarList
-              groups={byMyDeck}
-              onPressGroup={(g) => router.push({ pathname: '/deck/[deckId]', params: { deckId: g.matches[0].deck_id } })}
-            />
-          </Card>
-
-          {byEvent.length > 1 ? (
+        <Split
+          main={
             <>
-              <SectionTitle>Events</SectionTitle>
-              <Card>
-                <RecordBarList groups={byEvent} />
-              </Card>
+              <RecordTiles record={record} />
+              <RecentForm matches={matches} />
+              <PlayDrawCard matches={matches} />
+              <SectionTitle>Match history</SectionTitle>
+              <View style={styles.list}>
+                {matches.map((m) => (
+                  <MatchRow key={m.id} match={m} mode="player" />
+                ))}
+              </View>
             </>
-          ) : null}
+          }
+          side={
+            <>
+              <SectionTitle>Their decks</SectionTitle>
+              <Card>
+                <RecordBarList
+                  groups={byTheirDeck}
+                  onPressGroup={(g) =>
+                    g.key === '' ? undefined : router.push({ pathname: '/opponent-deck/[name]', params: { name: g.label } })
+                  }
+                />
+              </Card>
 
-          <SectionTitle>Match history</SectionTitle>
-          <View style={styles.list}>
-            {matches.map((m) => (
-              <MatchRow key={m.id} match={m} mode="player" />
-            ))}
-          </View>
-        </>
+              <SectionTitle>My decks</SectionTitle>
+              <Card>
+                <RecordBarList
+                  groups={byMyDeck}
+                  onPressGroup={(g) => router.push({ pathname: '/deck/[deckId]', params: { deckId: g.matches[0].deck_id } })}
+                />
+              </Card>
+
+              {byEvent.length > 1 ? (
+                <>
+                  <SectionTitle>Events</SectionTitle>
+                  <Card>
+                    <RecordBarList groups={byEvent} />
+                  </Card>
+                </>
+              ) : null}
+            </>
+          }
+        />
       )}
     </Screen>
   );

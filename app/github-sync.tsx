@@ -48,7 +48,7 @@ export default function GitHubSyncScreen() {
 
   if (!config) {
     return (
-      <Screen>
+      <Screen width="narrow">
         <SetupForm
           busy={busy}
           error={error}
@@ -149,7 +149,7 @@ export default function GitHubSyncScreen() {
             : 'Not synced yet.';
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <Card>
         <Text style={styles.repo}>{config.repo}</Text>
         <Text muted style={styles.meta}>

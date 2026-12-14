@@ -16,7 +16,7 @@ export default function NewGuideEntryScreen() {
   if (!suggestions) return <Loading />;
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <GuideEntryForm
         submitLabel="Save plan"
         opponentDeckSuggestions={suggestions}

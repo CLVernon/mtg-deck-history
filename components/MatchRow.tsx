@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { OutcomeBadge } from './Stats';
 import { Text, useTheme } from './Themed';
+import { pressFeedback } from './ui';
 
 import { matchOutcome } from '@/lib/analytics';
 import type { MatchWithContext } from '@/lib/types';
@@ -18,6 +19,7 @@ export function MatchRow({ match, mode = 'deck' }: { match: MatchWithContext; mo
   const theme = useTheme();
   const router = useRouter();
   const outcome = matchOutcome(match);
+  const stripe = outcome === 'W' ? theme.good : outcome === 'L' ? theme.bad : theme.neutral;
   const games = `${match.game_wins}-${match.game_losses}${match.game_draws ? `-${match.game_draws}` : ''}`;
   const version = versionTitle({ ...match, label: match.version_label }, ' ');
   const opponent = match.opponent_name || 'Unknown player';
@@ -44,10 +46,8 @@ export function MatchRow({ match, mode = 'deck' }: { match: MatchWithContext; mo
     <Pressable
       onPress={() => router.push({ pathname: '/deck/[deckId]/match/[matchId]', params: { deckId: match.deck_id, matchId: match.id } })}
       accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: theme.card, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
-      ]}>
+      style={(s) => [styles.row, { backgroundColor: theme.card, borderColor: theme.border, boxShadow: theme.shadow }, pressFeedback(s)]}>
+      <View style={[styles.stripe, { backgroundColor: stripe }]} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
@@ -71,11 +71,15 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
+    gap: 12,
+    paddingVertical: 12,
+    paddingRight: 14,
+    paddingLeft: 10,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
+  stripe: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   title: { fontSize: 15, fontWeight: '600' },
   details: { fontSize: 12 },
   right: { alignItems: 'flex-end', gap: 4 },

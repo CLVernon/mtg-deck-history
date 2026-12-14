@@ -23,6 +23,9 @@ const light = {
   warning: '#f2a600',
   tabIconDefault: '#9a9fa8',
   tabIconSelected: '#257de0',
+  /** Card shadow; a soft lift on light surfaces, next to nothing on dark. */
+  shadow: '0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.05)',
+  rail: '#ffffff',
 };
 
 const dark: typeof light = {
@@ -45,6 +48,8 @@ const dark: typeof light = {
   warning: '#d28e05',
   tabIconDefault: '#6f7580',
   tabIconSelected: '#338ced',
+  shadow: '0 1px 2px rgba(0, 0, 0, 0.3)',
+  rail: '#14171c',
 };
 
 export type ThemeColors = typeof light;

@@ -51,8 +51,15 @@ export async function listDecks(db: SQLiteDatabase): Promise<DeckSummary[]> {
       (SELECT COUNT(*) FROM matches m WHERE m.deck_id = d.id AND m.game_wins = m.game_losses) AS match_draws,
       (SELECT v.version_number FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_version_number,
       (SELECT v.minor_number FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_minor_number,
-      (SELECT v.label FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_version_label
+      (SELECT v.label FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1) AS latest_version_label,
+      (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id) AS latest_match_count,
+      (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_wins > m.game_losses) AS latest_match_wins,
+      (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_losses > m.game_wins) AS latest_match_losses,
+      (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_wins = m.game_losses) AS latest_match_draws
     FROM decks d
+    LEFT JOIN deck_versions lv ON lv.id = (
+      SELECT v.id FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1
+    )
     ORDER BY d.name COLLATE NOCASE ASC
   `);
 }

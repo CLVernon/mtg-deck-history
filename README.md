@@ -9,7 +9,8 @@ Everything is stored on the device; no account or server is required.
 
 - **Decks** – the top level. Each deck has a name, format and archetype
   (both offered from a built-in list plus anything you have used before) and
-  notes.
+  notes. The deck list shows each deck's record with its *current* version;
+  the deck page splits current-version and all-time numbers.
 - **Version history** – a deck is created together with its starting list
   (v1). Each later version is a *minor* change (v1 → v1.1 → v1.2, a few card
   swaps) or a *major* one (→ v2, a new build). A version holds a Moxfield (or
@@ -80,6 +81,19 @@ cannot overwrite each other; the loser re-merges and pushes again. If
 something still goes wrong, the GitHub sync screen can replace either side
 with the other outright.
 
+## Layout
+
+The app is responsive rather than just stretched. Phones get a single column
+with a bottom tab bar. From about 700 points the deck list and the opponent
+and player lists become grids and stat tiles sit four across. From 1024
+points the tab bar becomes a side rail with shortcuts to backup and sync,
+pages get a title bar, and the deck, version, player and opponent-deck pages
+lay their lists next to their stats; the match form puts sideboarding and
+notes beside the result. Each deck has an accent colour derived from its
+name, used for its card and the banner on its page. The breakpoints live in
+`lib/layout.ts` and the containers (`Screen`, `Grid`, `Split`, `PageHeader`)
+in `components/ui.tsx`.
+
 ## Project layout
 
 ```
@@ -93,8 +107,11 @@ app/                       Expo Router screens (file = route)
     match/                 Log / edit match
   player/[name].tsx        Player analytics
   opponent-deck/[name].tsx Opponent deck analytics
-components/                UI primitives, forms, stats widgets
+components/                UI primitives, forms, stats widgets, side rail, deck card and hero
 hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
+hooks/useBreakpoint.ts     Current window size class (compact / medium / wide)
+lib/layout.ts              Breakpoints and grid column maths (unit tested)
+lib/accent.ts              Per-deck accent colour from the deck name (unit tested)
 lib/db.ts                  SQLite schema and migrations
 lib/repo.ts                All database reads and writes
 lib/analytics.ts           Pure win-rate / grouping / form helpers (unit tested)
@@ -173,7 +190,7 @@ and, if GitHub sync is connected, in the private repository you choose.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, match filter, merge, sideboarding, versions)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, match filter, merge, sideboarding, versions)
 npm run check       # all three
 ```
 

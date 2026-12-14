@@ -1,20 +1,27 @@
 import { Stack, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useMemo } from 'react';
 
+import { DeckCard } from '@/components/DeckCard';
 import { SyncBanner } from '@/components/SyncBanner';
-import { Text } from '@/components/Themed';
-import { Button, EmptyState, IconButton, ListItem, Loading, Screen } from '@/components/ui';
+import { Button, EmptyState, Grid, IconButton, Loading, PageHeader, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { formatRate } from '@/lib/analytics';
 import { listDecks } from '@/lib/repo';
-import { versionTitle } from '@/lib/versions';
 
 export default function DecksScreen() {
   const router = useRouter();
   const { data: decks, loading } = useFocusedQuery((db) => listDecks(db));
+  const subtitle = useMemo(() => {
+    if (!decks || decks.length === 0) return undefined;
+    const wins = decks.reduce((n, d) => n + d.latest_match_wins, 0);
+    const losses = decks.reduce((n, d) => n + d.latest_match_losses, 0);
+    const matches = decks.reduce((n, d) => n + d.latest_match_count, 0);
+    const rate = wins + losses === 0 ? null : wins / (wins + losses);
+    return `${decks.length} ${decks.length === 1 ? 'deck' : 'decks'} · ${matches} ${matches === 1 ? 'match' : 'matches'} on current versions · ${formatRate(rate)}`;
+  }, [decks]);
 
   return (
-    <Screen>
+    <Screen width="wide">
       <Stack.Screen
         options={{
           headerLeft: () => (
@@ -25,54 +32,28 @@ export default function DecksScreen() {
           ),
         }}
       />
+      <PageHeader
+        title="Decks"
+        subtitle={subtitle}
+        actions={<Button title="New deck" icon="add" onPress={() => router.push('/deck/new')} />}
+      />
       <SyncBanner />
       {loading ? (
         <Loading />
       ) : decks && decks.length === 0 ? (
-        <>
-          <EmptyState title="No decks yet" body="Add the deck you're playing. Each deck keeps a version history, a sideboard guide per version, and your match results." />
-          <Button title="Add your first deck" onPress={() => router.push('/deck/new')} />
-        </>
+        <EmptyState
+          icon="decks"
+          title="No decks yet"
+          body="Add the deck you're playing. Each deck keeps a version history, a sideboard guide per version, and your match results."
+          action={<Button title="Add your first deck" icon="add" onPress={() => router.push('/deck/new')} />}
+        />
       ) : (
-        <View style={styles.list}>
-          {decks?.map((d) => {
-            const decided = d.match_wins + d.match_losses;
-            const rate = decided === 0 ? null : d.match_wins / decided;
-            const version =
-              d.latest_version_number === null
-                ? 'No versions yet'
-                : versionTitle({
-                    version_number: d.latest_version_number,
-                    minor_number: d.latest_minor_number ?? 0,
-                    label: d.latest_version_label,
-                  });
-            return (
-              <ListItem
-                key={d.id}
-                title={d.name}
-                subtitle={[d.format || null, d.archetype || null, version].filter(Boolean).join(' · ')}
-                right={
-                  <View style={styles.right}>
-                    <Text style={styles.rate}>{formatRate(rate)}</Text>
-                    <Text muted style={styles.record}>
-                      {d.match_wins}-{d.match_losses}
-                      {d.match_draws ? `-${d.match_draws}` : ''}
-                    </Text>
-                  </View>
-                }
-                onPress={() => router.push({ pathname: '/deck/[deckId]', params: { deckId: d.id } })}
-              />
-            );
-          })}
-        </View>
+        <Grid min={300}>
+          {decks?.map((d) => (
+            <DeckCard key={d.id} deck={d} onPress={() => router.push({ pathname: '/deck/[deckId]', params: { deckId: d.id } })} />
+          ))}
+        </Grid>
       )}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: 10 },
-  right: { alignItems: 'flex-end' },
-  rate: { fontSize: 16, fontWeight: '700' },
-  record: { fontSize: 12 },
-});

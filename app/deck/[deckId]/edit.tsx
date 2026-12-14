@@ -39,7 +39,7 @@ export default function EditDeckScreen() {
   };
 
   return (
-    <Screen>
+    <Screen width="narrow">
       <DeckForm
         initial={deck}
         suggestions={data.suggestions}

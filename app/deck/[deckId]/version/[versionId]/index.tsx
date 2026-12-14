@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
-import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle } from '@/components/ui';
+import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { summarize } from '@/lib/analytics';
 import { countCards, deckLinkLabel, parseDecklist } from '@/lib/links';
@@ -40,7 +40,7 @@ export default function VersionScreen() {
   const title = versionTitle(version);
 
   return (
-    <Screen>
+    <Screen width="wide">
       <Stack.Screen
         options={{
           title,
@@ -55,6 +55,9 @@ export default function VersionScreen() {
           ),
         }}
       />
+      <Split
+        main={
+          <>
       <Card>
         <Text muted style={styles.meta}>
           Created {version.created_at.slice(0, 10)}
@@ -104,6 +107,10 @@ export default function VersionScreen() {
         </Text>
       )}
 
+          </>
+        }
+        side={
+          <>
       <SectionTitle
         action={
           <Button
@@ -138,6 +145,9 @@ export default function VersionScreen() {
           ))}
         </View>
       )}
+          </>
+        }
+      />
     </Screen>
   );
 }

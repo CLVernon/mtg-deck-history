@@ -22,6 +22,11 @@ export type DeckSummary = Deck & {
   latest_version_number: number | null;
   latest_minor_number: number | null;
   latest_version_label: string | null;
+  /** Matches logged with the latest version only. */
+  latest_match_count: number;
+  latest_match_wins: number;
+  latest_match_losses: number;
+  latest_match_draws: number;
 };
 
 export type DeckVersion = Synced & {

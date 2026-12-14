@@ -7,7 +7,7 @@ import { DateField } from '@/components/DateField';
 import { NumberStepper } from '@/components/NumberStepper';
 import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
-import { Button, Card, Chip, ChipRow, Field } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, Field, Grid } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
 import { findGuideEntry, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
 import { summarizePastPlans, type PastPlan } from '@/lib/sideboarding';
@@ -134,170 +134,177 @@ export function MatchForm({
 
   return (
     <>
-      <Card>
-        <Text muted style={styles.label}>
-          Deck version
-        </Text>
-        <ChipRow>
-          {versions.map((v) => (
-            <Chip
-              key={v.id}
-              label={versionTitle(v)}
-              selected={v.id === versionId}
-              onPress={() => setVersionId(v.id)}
-            />
-          ))}
-        </ChipRow>
-        <DateField
-          label="Date"
-          value={playedAt}
-          onChange={(v) => {
-            setPlayedAt(v);
-            setDateError(undefined);
-          }}
-        />
-        {dateError ? (
-          <Text style={[styles.error, { color: theme.bad }]}>{dateError}</Text>
-        ) : null}
-        <AutocompleteInput
-          label="Event"
-          value={event}
-          onChangeText={setEvent}
-          suggestions={suggestions.event}
-          placeholder="FNM, RCQ, Modern Challenge…"
-          autoCapitalize="words"
-        />
-        <AutocompleteInput
-          label="Opponent"
-          value={opponentName}
-          onChangeText={setOpponentName}
-          suggestions={suggestions.opponent_name}
-          placeholder="Player name"
-          autoCapitalize="words"
-        />
-        <AutocompleteInput
-          label="Opponent deck"
-          value={opponentDeck}
-          onChangeText={setOpponentDeck}
-          suggestions={suggestions.opponent_deck}
-          placeholder="e.g. Amulet Titan"
-          autoCapitalize="words"
-        />
-        {opponentHistory.length > 0 ? (
-          <View style={styles.history}>
-            <Text muted style={styles.historyTitle}>
-              {suggestions.opponent_name.find((n) => n.toLowerCase() === opponentName.trim().toLowerCase()) ?? opponentName.trim()} has played
+      {/* Two columns on wide screens: who and what on the left, sideboarding and notes on the right. */}
+      <Grid min={440} gap={20}>
+        <View style={styles.column}>
+          <Card>
+            <Text muted style={styles.label}>
+              Deck version
             </Text>
             <ChipRow>
-              {opponentHistory.map((h) => (
+              {versions.map((v) => (
                 <Chip
-                  key={h.opponent_deck}
-                  label={`${h.opponent_deck} · ${h.matches}× · ${h.wins}-${h.losses}`}
-                  selected={h.opponent_deck.toLowerCase() === opponentDeck.trim().toLowerCase()}
-                  onPress={() => setOpponentDeck(h.opponent_deck)}
+                  key={v.id}
+                  label={versionTitle(v)}
+                  selected={v.id === versionId}
+                  onPress={() => setVersionId(v.id)}
                 />
               ))}
             </ChipRow>
-            <Text muted style={styles.historyHint}>
-              Your record against them with each deck. Last seen on {opponentHistory[0].opponent_deck}, {opponentHistory[0].last_played}.
-            </Text>
-          </View>
-        ) : null}
-      </Card>
-
-      <Card>
-        <View style={styles.resultHeader}>
-          <Text style={styles.cardTitle}>Games</Text>
-          <OutcomeBadge outcome={outcome} />
-        </View>
-        <View style={styles.steppers}>
-          <NumberStepper label="Wins" value={wins} onChange={setWins} accent={theme.good} />
-          <NumberStepper label="Losses" value={losses} onChange={setLosses} accent={theme.bad} />
-          <NumberStepper label="Draws" value={draws} onChange={setDraws} />
-        </View>
-        <Text muted style={styles.label}>
-          Game 1
-        </Text>
-        <ChipRow>
-          <Chip label="On the play" selected={playDraw === 'play'} onPress={() => setPlayDraw(playDraw === 'play' ? '' : 'play')} />
-          <Chip label="On the draw" selected={playDraw === 'draw'} onPress={() => setPlayDraw(playDraw === 'draw' ? '' : 'draw')} />
-        </ChipRow>
-      </Card>
-
-      <Card>
-        {guide ? (
-          <View style={[styles.guideBox, { backgroundColor: theme.tintSoft }]}>
-            <Text style={styles.guideTitle}>Sideboard guide for {guide.opponent_deck}</Text>
-            {guideText ? <Text style={styles.guideBody}>{guideText}</Text> : null}
-            {guide.notes ? (
-              <Text muted style={styles.guideNotes}>
-                {guide.notes}
-              </Text>
+            <DateField
+              label="Date"
+              value={playedAt}
+              onChange={(v) => {
+                setPlayedAt(v);
+                setDateError(undefined);
+              }}
+            />
+            {dateError ? (
+              <Text style={[styles.error, { color: theme.bad }]}>{dateError}</Text>
             ) : null}
-            {guideText && sideboarded.trim() === '' ? (
-              <Button title="Use this plan" variant="secondary" onPress={() => setSideboarded(guideText)} />
-            ) : null}
-          </View>
-        ) : opponentDeck.trim() !== '' && currentVersion ? (
-          <Text muted style={styles.guideNotes}>
-            No sideboard guide entry for {opponentDeck.trim()} in {versionTitle(currentVersion, ' ')}.
-          </Text>
-        ) : null}
-        {pastPlans.length > 0 ? (
-          <View style={styles.pastPlans}>
-            <Text style={styles.guideTitle}>Previously sideboarded vs {opponentDeck.trim()}</Text>
-            {pastPlans.slice(0, 4).map((plan) => (
-              <View key={plan.sideboarded} style={[styles.pastPlan, { borderColor: theme.border }]}>
-                <Text style={styles.guideBody}>{plan.sideboarded}</Text>
-                <Text muted style={styles.pastPlanMeta}>
-                  {[
-                    `${plan.count} ${plan.count === 1 ? 'match' : 'matches'} (${plan.record})`,
-                    `last ${plan.lastPlayed}`,
-                    plan.sameVersion ? 'this version' : plan.versions.join(', '),
-                    plan.matchesGuide ? 'same as guide' : guideText ? 'differs from guide' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+            <AutocompleteInput
+              label="Event"
+              value={event}
+              onChangeText={setEvent}
+              suggestions={suggestions.event}
+              placeholder="FNM, RCQ, Modern Challenge…"
+              autoCapitalize="words"
+            />
+            <AutocompleteInput
+              label="Opponent"
+              value={opponentName}
+              onChangeText={setOpponentName}
+              suggestions={suggestions.opponent_name}
+              placeholder="Player name"
+              autoCapitalize="words"
+            />
+            <AutocompleteInput
+              label="Opponent deck"
+              value={opponentDeck}
+              onChangeText={setOpponentDeck}
+              suggestions={suggestions.opponent_deck}
+              placeholder="e.g. Amulet Titan"
+              autoCapitalize="words"
+            />
+            {opponentHistory.length > 0 ? (
+              <View style={styles.history}>
+                <Text muted style={styles.historyTitle}>
+                  {suggestions.opponent_name.find((n) => n.toLowerCase() === opponentName.trim().toLowerCase()) ?? opponentName.trim()} has played
                 </Text>
-                {sideboarded.trim() === '' ? (
-                  <Button title="Use" variant="secondary" onPress={() => setSideboarded(plan.sideboarded)} />
+                <ChipRow>
+                  {opponentHistory.map((h) => (
+                    <Chip
+                      key={h.opponent_deck}
+                      label={`${h.opponent_deck} · ${h.matches}× · ${h.wins}-${h.losses}`}
+                      selected={h.opponent_deck.toLowerCase() === opponentDeck.trim().toLowerCase()}
+                      onPress={() => setOpponentDeck(h.opponent_deck)}
+                    />
+                  ))}
+                </ChipRow>
+                <Text muted style={styles.historyHint}>
+                  Your record against them with each deck. Last seen on {opponentHistory[0].opponent_deck}, {opponentHistory[0].last_played}.
+                </Text>
+              </View>
+            ) : null}
+          </Card>
+
+          <Card>
+            <View style={styles.resultHeader}>
+              <Text style={styles.cardTitle}>Games</Text>
+              <OutcomeBadge outcome={outcome} />
+            </View>
+            <View style={styles.steppers}>
+              <NumberStepper label="Wins" value={wins} onChange={setWins} accent={theme.good} />
+              <NumberStepper label="Losses" value={losses} onChange={setLosses} accent={theme.bad} />
+              <NumberStepper label="Draws" value={draws} onChange={setDraws} />
+            </View>
+            <Text muted style={styles.label}>
+              Game 1
+            </Text>
+            <ChipRow>
+              <Chip label="On the play" selected={playDraw === 'play'} onPress={() => setPlayDraw(playDraw === 'play' ? '' : 'play')} />
+              <Chip label="On the draw" selected={playDraw === 'draw'} onPress={() => setPlayDraw(playDraw === 'draw' ? '' : 'draw')} />
+            </ChipRow>
+          </Card>
+
+        </View>
+        <View style={styles.column}>
+          <Card>
+            {guide ? (
+              <View style={[styles.guideBox, { backgroundColor: theme.tintSoft }]}>
+                <Text style={styles.guideTitle}>Sideboard guide for {guide.opponent_deck}</Text>
+                {guideText ? <Text style={styles.guideBody}>{guideText}</Text> : null}
+                {guide.notes ? (
+                  <Text muted style={styles.guideNotes}>
+                    {guide.notes}
+                  </Text>
+                ) : null}
+                {guideText && sideboarded.trim() === '' ? (
+                  <Button title="Use this plan" variant="secondary" onPress={() => setSideboarded(guideText)} />
                 ) : null}
               </View>
+            ) : opponentDeck.trim() !== '' && currentVersion ? (
+              <Text muted style={styles.guideNotes}>
+                No sideboard guide entry for {opponentDeck.trim()} in {versionTitle(currentVersion, ' ')}.
+              </Text>
+            ) : null}
+            {pastPlans.length > 0 ? (
+              <View style={styles.pastPlans}>
+                <Text style={styles.guideTitle}>Previously sideboarded vs {opponentDeck.trim()}</Text>
+                {pastPlans.slice(0, 4).map((plan) => (
+                  <View key={plan.sideboarded} style={[styles.pastPlan, { borderColor: theme.border }]}>
+                    <Text style={styles.guideBody}>{plan.sideboarded}</Text>
+                    <Text muted style={styles.pastPlanMeta}>
+                      {[
+                        `${plan.count} ${plan.count === 1 ? 'match' : 'matches'} (${plan.record})`,
+                        `last ${plan.lastPlayed}`,
+                        plan.sameVersion ? 'this version' : plan.versions.join(', '),
+                        plan.matchesGuide ? 'same as guide' : guideText ? 'differs from guide' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                    {sideboarded.trim() === '' ? (
+                      <Button title="Use" variant="secondary" onPress={() => setSideboarded(plan.sideboarded)} />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Field
+              label="Sideboarded"
+              value={sideboarded}
+              onChangeText={setSideboarded}
+              placeholder={'+2 Wear // Tear\n-2 Lightning Bolt'}
+              hint="What came in and out. Note if you deviated from the guide."
+              multiline
+              autoCapitalize="none"
+            />
+          </Card>
+
+          <Card>
+            {gameNotes.map((value, i) => (
+              <Field
+                key={i}
+                label={`Game ${i + 1} notes`}
+                value={value}
+                onChangeText={(v) => setGameNotes((prev) => prev.map((x, j) => (j === i ? v : x)) as [string, string, string])}
+                placeholder={i === 0 ? 'Mulligans, key turns, what decided it…' : i === 1 ? 'After boarding: what changed?' : 'Only if it went to three.'}
+                multiline
+                style={styles.gameNotes}
+              />
             ))}
-          </View>
-        ) : null}
-        <Field
-          label="Sideboarded"
-          value={sideboarded}
-          onChangeText={setSideboarded}
-          placeholder={'+2 Wear // Tear\n-2 Lightning Bolt'}
-          hint="What came in and out. Note if you deviated from the guide."
-          multiline
-          autoCapitalize="none"
-        />
-      </Card>
+            <Field
+              label="Match notes"
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Overall takeaways, what to try next time…"
+              multiline
+            />
+          </Card>
 
-      <Card>
-        {gameNotes.map((value, i) => (
-          <Field
-            key={i}
-            label={`Game ${i + 1} notes`}
-            value={value}
-            onChangeText={(v) => setGameNotes((prev) => prev.map((x, j) => (j === i ? v : x)) as [string, string, string])}
-            placeholder={i === 0 ? 'Mulligans, key turns, what decided it…' : i === 1 ? 'After boarding: what changed?' : 'Only if it went to three.'}
-            multiline
-            style={styles.gameNotes}
-          />
-        ))}
-        <Field
-          label="Match notes"
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="Overall takeaways, what to try next time…"
-          multiline
-        />
-      </Card>
-
+        </View>
+      </Grid>
       <Button title={submitLabel} onPress={submit} disabled={saving || !versionId} />
       {onDelete ? <Button title="Delete match" variant="danger" onPress={onDelete} /> : null}
     </>
@@ -305,6 +312,7 @@ export function MatchForm({
 }
 
 const styles = StyleSheet.create({
+  column: { gap: 16 },
   label: { fontSize: 13, fontWeight: '500' },
   cardTitle: { fontSize: 15, fontWeight: '600' },
   resultHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

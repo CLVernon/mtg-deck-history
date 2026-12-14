@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text, useTheme } from './Themed';
 import { Card } from './ui';
+
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 import {
   formatRate,
@@ -16,10 +18,20 @@ import {
   type Record,
 } from '@/lib/analytics';
 
-export function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function StatTile({
+  label,
+  value,
+  sub,
+  style,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
   const theme = useTheme();
   return (
-    <View style={[styles.tile, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <View style={[styles.tile, { backgroundColor: theme.card, borderColor: theme.border, boxShadow: theme.shadow }, style]}>
       <Text muted style={styles.tileLabel}>
         {label}
       </Text>
@@ -35,12 +47,15 @@ export function StatTile({ label, value, sub }: { label: string; value: string; 
 
 /** The standard four-tile summary used across analytics screens. */
 export function RecordTiles({ record }: { record: Record }) {
+  const bp = useBreakpoint();
+  // Two across on phones, all four in a row once there is room.
+  const tile = bp.compact ? styles.tileHalf : styles.tileQuarter;
   return (
     <View style={styles.tiles}>
-      <StatTile label="Matches" value={String(record.matches)} sub={formatRecord(record, 'match')} />
-      <StatTile label="Match win rate" value={formatRate(matchWinRate(record))} sub="draws excluded" />
-      <StatTile label="Games" value={formatRecord(record, 'game')} sub="W-L-D" />
-      <StatTile label="Game win rate" value={formatRate(gameWinRate(record))} sub="draws excluded" />
+      <StatTile style={tile} label="Matches" value={String(record.matches)} sub={formatRecord(record, 'match')} />
+      <StatTile style={tile} label="Match win rate" value={formatRate(matchWinRate(record))} sub="draws excluded" />
+      <StatTile style={tile} label="Games" value={formatRecord(record, 'game')} sub="W-L-D" />
+      <StatTile style={tile} label="Game win rate" value={formatRate(gameWinRate(record))} sub="draws excluded" />
     </View>
   );
 }
@@ -194,16 +209,18 @@ function PressableBar({ children, onPress }: { children: ReactNode; onPress?: ()
 
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tileHalf: { flexBasis: '47%' },
+  tileQuarter: { flexBasis: '22%' },
   tile: {
     flexBasis: '47%',
     flexGrow: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 12,
     gap: 2,
   },
   tileLabel: { fontSize: 12, fontWeight: '500' },
-  tileValue: { fontSize: 24, fontWeight: '700' },
+  tileValue: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5 },
   tileSub: { fontSize: 12 },
   dot: { alignItems: 'center', justifyContent: 'center' },
   dotText: { color: '#ffffff', fontWeight: '700' },

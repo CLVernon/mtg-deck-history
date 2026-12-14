@@ -2,10 +2,11 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { DeckHero } from '@/components/DeckHero';
 import { MatchRow } from '@/components/MatchRow';
 import { RecentForm, RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
-import { Button, Card, EmptyState, IconButton, ListItem, Loading, Row, Screen, SectionTitle } from '@/components/ui';
+import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split, Tag } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { summarize } from '@/lib/analytics';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
@@ -34,83 +35,77 @@ export default function DeckScreen() {
   const hasVersion = versions.length > 0;
   const latest = versions[0];
 
-  return (
-    <Screen>
-      <Stack.Screen
-        options={{
-          title: deck.name,
-          headerRight: () => (
-            <IconButton
-              icon="edit"
-              label="Edit deck"
-              onPress={() => router.push({ pathname: '/deck/[deckId]/edit', params: { deckId: id } })}
-            />
-          ),
-        }}
-      />
-      {deck.format || deck.archetype || deck.notes ? (
-        <View style={{ gap: 2 }}>
-          {deck.format || deck.archetype ? <Text muted>{[deck.format, deck.archetype].filter(Boolean).join(' · ')}</Text> : null}
-          {deck.notes ? <Text>{deck.notes}</Text> : null}
-        </View>
-      ) : null}
+  const stats =
+    matches.length > 0 && hasVersion ? (
+      <>
+        <SectionTitle
+          action={
+            latestRecord.matches > 0 ? (
+              <Button
+                title="Analytics"
+                variant="ghost"
+                onPress={() =>
+                  router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id, version: String(latest.id) } })
+                }
+              />
+            ) : undefined
+          }>
+          Current version · {versionName(latest)}
+        </SectionTitle>
+        {latestRecord.matches > 0 ? (
+          <RecordTiles record={latestRecord} />
+        ) : (
+          <Text muted>No matches logged with {versionName(latest)} yet.</Text>
+        )}
+        {versions.length > 1 ? (
+          <>
+            <SectionTitle>All versions</SectionTitle>
+            <RecordTiles record={record} />
+          </>
+        ) : null}
+      </>
+    ) : null;
 
-      <Row>
-        <Button
-          title="Log match"
-          icon="add"
-          onPress={() => router.push({ pathname: '/deck/[deckId]/match/new', params: { deckId: id } })}
-          disabled={!hasVersion}
-          style={{ flex: 1 }}
-        />
-        <Button
-          title="Analytics"
-          variant="secondary"
-          icon="analytics"
-          onPress={() => router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id } })}
-          disabled={matches.length === 0}
-          style={{ flex: 1 }}
-        />
-      </Row>
-
-      {matches.length > 0 && hasVersion ? (
-        <>
-          <SectionTitle
-            action={
-              latestRecord.matches > 0 ? (
-                <Button
-                  title="Analytics"
-                  variant="ghost"
-                  onPress={() =>
-                    router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id, version: String(latest.id) } })
-                  }
-                />
-              ) : undefined
-            }>
-            Current version · {versionName(latest)}
-          </SectionTitle>
-          {latestRecord.matches > 0 ? (
-            <RecordTiles record={latestRecord} />
-          ) : (
-            <Text muted>No matches logged with {versionName(latest)} yet.</Text>
-          )}
-          {versions.length > 1 ? (
-            <>
-              <SectionTitle>All versions</SectionTitle>
-              <RecordTiles record={record} />
-            </>
-          ) : null}
-        </>
-      ) : null}
-      <RecentForm matches={matches} />
-
+  const recentMatches = (
+    <>
       <SectionTitle
         action={
-          <Button
-            title="New version"
-            variant="ghost"
-            onPress={() => router.push({ pathname: '/deck/[deckId]/version/new', params: { deckId: id } })}
-          />
+          matches.length > 0 ? (
+            <Button
+              title="Search & filter"
+              variant="ghost"
+              onPress={() => router.push({ pathname: '/deck/[deckId]/matches', params: { deckId: id } })}
+            />
+          ) : undefined
+        }>
+        Recent matches
+      </SectionTitle>
+      {matches.length === 0 ? (
+        <Text muted style={{ color: theme.textSecondary }}>
+          No matches logged yet.
+        </Text>
+      ) : (
+        <View style={styles.list}>
+          {matches.slice(0, 6).map((m) => (
+            <MatchRow key={m.id} match={m} mode="deck" />
+          ))}
+        </View>
+      )}
+    </>
+  );
+
+  const versionList = (
+    <>
+      <SectionTitle
+        action={
+          hasVersion ? (
+            <Button
+              title="New version"
+              variant="ghost"
+              icon="add"
+              onPress={() => router.push({ pathname: '/deck/[deckId]/version/new', params: { deckId: id } })}
+            />
+          ) : undefined
         }>
         Versions
       </SectionTitle>
@@ -130,13 +125,11 @@ export default function DeckScreen() {
               key={v.id}
               title={versionTitle(v)}
               subtitle={[
-                v.id === latest.id ? 'Current' : null,
                 `${v.match_count} ${v.match_count === 1 ? 'match' : 'matches'}`,
                 `${v.guide_count} sideboard ${v.guide_count === 1 ? 'plan' : 'plans'}`,
                 v.created_at.slice(0, 10),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              ].join(' · ')}
+              right={v.id === latest.id ? <Tag label="Current" color={theme.tint} background={theme.tintSoft} /> : undefined}
               onPress={() =>
                 router.push({ pathname: '/deck/[deckId]/version/[versionId]', params: { deckId: id, versionId: v.id } })
               }
@@ -144,30 +137,43 @@ export default function DeckScreen() {
           ))}
         </View>
       )}
+    </>
+  );
 
-      <SectionTitle
-        action={
-          matches.length > 0 ? (
-            <Button
-              title="Search & filter"
-              variant="ghost"
-              onPress={() => router.push({ pathname: '/deck/[deckId]/matches', params: { deckId: id } })}
+  return (
+    <Screen width="wide">
+      <Stack.Screen
+        options={{
+          title: deck.name,
+          headerRight: () => (
+            <IconButton
+              icon="edit"
+              label="Edit deck"
+              onPress={() => router.push({ pathname: '/deck/[deckId]/edit', params: { deckId: id } })}
             />
-          ) : undefined
-        }>
-        Recent matches
-      </SectionTitle>
-      {matches.length === 0 ? (
-        <Text muted style={{ color: theme.textSecondary }}>
-          No matches logged yet.
-        </Text>
-      ) : (
-        <View style={styles.list}>
-          {matches.slice(0, 5).map((m) => (
-            <MatchRow key={m.id} match={m} mode="deck" />
-          ))}
-        </View>
-      )}
+          ),
+        }}
+      />
+      <DeckHero
+        deck={deck}
+        latest={latest}
+        record={record}
+        versionCount={versions.length}
+        onLogMatch={() => router.push({ pathname: '/deck/[deckId]/match/new', params: { deckId: id } })}
+        onAnalytics={() => router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id } })}
+      />
+      {deck.notes ? <Text muted>{deck.notes}</Text> : null}
+      {!hasVersion ? versionList : null}
+      <Split
+        main={
+          <>
+            {stats}
+            <RecentForm matches={matches} />
+            {recentMatches}
+          </>
+        }
+        side={hasVersion ? versionList : undefined}
+      />
     </Screen>
   );
 }
