@@ -30,11 +30,13 @@ export type SyncStatus = {
   lastOutcome: SyncOutcome | null;
   lastError: string | null;
   lastRunAt: string | null;
+  /** When this device last completed a sync, from the saved sync state; survives restarts. */
+  lastSyncedAt: string | null;
   /** A local change happened since the last successful sync. */
   dirty: boolean;
 };
 
-let status: SyncStatus = { state: 'off', lastOutcome: null, lastError: null, lastRunAt: null, dirty: false };
+let status: SyncStatus = { state: 'off', lastOutcome: null, lastError: null, lastRunAt: null, lastSyncedAt: null, dirty: false };
 const listeners = new Set<() => void>();
 
 function setStatus(patch: Partial<SyncStatus>) {
@@ -196,7 +198,8 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
     try {
       const outcome = await syncNow(db, config, deviceLabel);
       failures = 0;
-      setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: new Date().toISOString(), dirty: false });
+      const now = new Date().toISOString();
+      setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: now, lastSyncedAt: now, dirty: false });
       return outcome;
     } catch (e) {
       if (e instanceof OfflineError || isNetworkError(e)) {
@@ -243,9 +246,12 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
     if (status.state === 'offline' || status.state === 'error' || status.dirty) void run(false);
   };
 
-  // Initial sync shortly after launch.
+  // Initial sync shortly after launch, once the saved last-synced time is known.
   lastForegroundRun = Date.now();
-  void run(false);
+  void loadSyncMeta()
+    .then((meta) => setStatus({ lastSyncedAt: meta.lastSyncedAt }))
+    .catch(() => undefined)
+    .then(() => run(false));
 
   return {
     runNow: () => {
