@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 
 import { symbolName, type IconName } from './icons';
+import { SYNC_BANNER_CLEARANCE, SyncBanner, useSyncBannerVisible } from './SyncBanner';
 import { Text, useTheme } from './Themed';
 
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -64,10 +65,12 @@ export function Screen({
   const bp = useBreakpoint();
   const padding = bp.wide ? 32 : bp.medium ? 24 : 16;
   const gap = bp.compact ? 16 : 20;
+  // The sync pill floats over the bottom edge; leave room so the last control stays tappable.
+  const paddingBottom = padding + (useSyncBannerVisible() ? SYNC_BANNER_CLEARANCE : 0);
   const content = scroll ? (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
-      contentContainerStyle={[styles.screenContent, { padding }]}
+      contentContainerStyle={[styles.screenContent, { padding, paddingBottom }]}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic">
       <RNView style={[styles.column, { maxWidth: CONTENT_WIDTH[width], gap }]}>{children}</RNView>
@@ -81,6 +84,7 @@ export function Screen({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}>
       {content}
+      <SyncBanner />
     </KeyboardAvoidingView>
   );
 }

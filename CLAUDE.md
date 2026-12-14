@@ -26,6 +26,10 @@ User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
   static server that falls back to `index.html`.
 - Every push to `main` deploys to GitHub Pages via
   `.github/workflows/deploy-pages.yml`.
+- `README.md` is the user guide. Whenever functionality changes (a feature
+  is added, removed, moved or behaves differently), update the README in the
+  same change so it still describes the app as shipped. Technical changes go
+  in `docs/DEVELOPMENT.md`.
 
 ## Where things live
 

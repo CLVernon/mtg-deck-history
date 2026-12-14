@@ -1,0 +1,40 @@
+name: Feature request or suggestion
+description: Suggest something new or a change to how the app works.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation and what gets in the way today.
+      placeholder: After a tournament I want to see how a deck did against each archetype that day…
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to see?
+      description: How the app could handle it. Rough ideas are fine.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in the app?
+      options:
+        - Decks and versions
+        - Logging matches
+        - Match history and filters
+        - Sideboard guide
+        - Analytics
+        - Players and opponent decks
+        - GitHub sync
+        - Backup and transfer
+        - Installing / offline / PWA
+        - Something else
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Sketches, examples from other apps, or how often this comes up.

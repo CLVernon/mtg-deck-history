@@ -162,9 +162,10 @@ Setup, once per device:
 When two devices have both changed things, their data is merged item by item
 rather than one side wiping out the other: new items from both sides are
 kept, an item edited on both keeps the most recent edit, and deletions carry
-across. A banner on the Decks tab tells you when a sync is running, waiting
-for a connection, or has failed. If something ever goes wrong, the sync
-screen can replace either side with the other outright.
+across. A small pill along the bottom of the screen tells you when a sync is
+running, waiting for a connection, or has failed and will be retried; tap it
+to open the sync screen. If something ever goes wrong, the sync screen can
+replace either side with the other outright.
 
 ## Backups
 

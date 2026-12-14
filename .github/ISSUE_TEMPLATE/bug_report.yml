@@ -1,0 +1,60 @@
+name: Bug report
+description: Something in the app is broken or behaves unexpectedly.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The more precisely you can describe what you did and what happened, the quicker it can be fixed.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. Open a deck and tap "Log match"
+        2. Fill in the opponent and save
+        3. The match appears twice in the history
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in the app?
+      options:
+        - Decks and versions
+        - Logging matches
+        - Match history and filters
+        - Sideboard guide
+        - Analytics
+        - Players and opponent decks
+        - GitHub sync
+        - Backup and transfer
+        - Installing / offline / PWA
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Web on a phone
+        - Web on a desktop
+        - Installed as a PWA
+        - iOS app
+        - Android app
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser or OS version
+      placeholder: e.g. Safari on iOS 19, Chrome 145 on Windows
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, the exact error text, or whether it happens every time. Do not paste your GitHub token.

@@ -3,7 +3,6 @@ import { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { DeckCard } from '@/components/DeckCard';
-import { SyncBanner } from '@/components/SyncBanner';
 import { Button, EmptyState, Grid, IconButton, Loading, PageHeader, Screen } from '@/components/ui';
 import { ISSUES_URL } from '@/constants/app';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -41,7 +40,6 @@ export default function DecksScreen() {
         subtitle={subtitle}
         actions={<Button title="New deck" icon="add" onPress={() => router.push('/deck/new')} />}
       />
-      <SyncBanner />
       {loading ? (
         <Loading />
       ) : decks && decks.length === 0 ? (
