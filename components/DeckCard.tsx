@@ -58,7 +58,9 @@ export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => 
             </View>
             <Text muted style={styles.version} numberOfLines={1}>
               {version}
-              {deck.last_played ? ` · last played ${deck.last_played}` : ''}
+            </Text>
+            <Text muted style={styles.version} numberOfLines={1}>
+              {deck.last_played ? `Last played ${deck.last_played}` : 'Not played yet'}
             </Text>
           </View>
         </View>
@@ -100,7 +102,7 @@ const styles = StyleSheet.create({
   band: { height: 6 },
   body: { flex: 1, padding: 16, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 56, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   initials: { fontSize: 17, fontWeight: '700' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
