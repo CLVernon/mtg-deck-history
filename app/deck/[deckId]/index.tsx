@@ -157,10 +157,15 @@ export default function DeckScreen() {
       <DeckHero
         deck={deck}
         latest={latest}
-        record={record}
-        versionCount={versions.length}
+        record={latestRecord}
+        overall={record}
         onLogMatch={() => router.push({ pathname: '/deck/[deckId]/match/new', params: { deckId: id } })}
-        onAnalytics={() => router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id } })}
+        onAnalytics={() =>
+          router.push({
+            pathname: '/deck/[deckId]/analytics',
+            params: latest && latestRecord.matches > 0 ? { deckId: id, version: String(latest.id) } : { deckId: id },
+          })
+        }
       />
       {deck.notes ? <Text muted>{deck.notes}</Text> : null}
       {!hasVersion ? versionList : null}

@@ -9,7 +9,7 @@ import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { accentFor } from '@/lib/accent';
 import { formatRate, formatRecord, matchWinRate, type Record } from '@/lib/analytics';
 import type { Deck, DeckVersion } from '@/lib/types';
-import { versionTitle } from '@/lib/versions';
+import { versionName, versionTitle } from '@/lib/versions';
 
 /**
  * The banner at the top of a deck page: the deck's accent gradient, name,
@@ -20,15 +20,16 @@ export function DeckHero({
   deck,
   latest,
   record,
-  versionCount,
+  overall,
   onLogMatch,
   onAnalytics,
 }: {
   deck: Deck;
   latest?: DeckVersion;
-  /** Over every version; the sections below split it out. */
+  /** Matches with the current version: the headline, like the deck list. */
   record: Record;
-  versionCount: number;
+  /** Over every version; shown as a footnote when it adds anything. */
+  overall: Record;
   onLogMatch: () => void;
   onAnalytics: () => void;
 }) {
@@ -64,14 +65,21 @@ export function DeckHero({
           <Text style={[styles.rate, bp.wide && styles.rateWide]}>{formatRate(matchWinRate(record))}</Text>
           <Text style={styles.recordText}>
             {record.matches === 0
-              ? 'No matches yet'
-              : `${formatRecord(record)} · ${record.matches} ${record.matches === 1 ? 'match' : 'matches'}${versionCount > 1 ? ' · all versions' : ''}`}
+              ? latest
+                ? `No matches with ${versionName(latest)} yet`
+                : 'No matches yet'
+              : `${formatRecord(record)} · ${record.matches} ${record.matches === 1 ? 'match' : 'matches'}${latest ? ` with ${versionName(latest)}` : ''}`}
           </Text>
+          {overall.matches > record.matches ? (
+            <Text style={styles.overallText}>
+              All versions: {formatRecord(overall)} · {formatRate(matchWinRate(overall))} over {overall.matches} matches
+            </Text>
+          ) : null}
         </View>
       </View>
       <View style={styles.actions}>
         <Button title="Log match" icon="add" tone="light" toneColor={accent.from} onPress={onLogMatch} disabled={!latest} style={styles.action} />
-        <Button title="Analytics" icon="analytics" tone="glass" onPress={onAnalytics} disabled={record.matches === 0} style={styles.action} />
+        <Button title="Analytics" icon="analytics" tone="glass" onPress={onAnalytics} disabled={overall.matches === 0} style={styles.action} />
       </View>
     </LinearGradient>
   );
@@ -97,6 +105,7 @@ const styles = StyleSheet.create({
   rate: { color: '#ffffff', fontSize: 36, fontWeight: '800', letterSpacing: -1 },
   rateWide: { fontSize: 44 },
   recordText: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '500' },
+  overallText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 2 },
   actions: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
   action: { flexGrow: 1, minWidth: 140 },
 });

@@ -10,7 +10,7 @@ Everything is stored on the device; no account or server is required.
 - **Decks** – the top level. Each deck has a name, format and archetype
   (both offered from a built-in list plus anything you have used before) and
   notes. The deck list shows each deck's record with its *current* version;
-  the deck page splits current-version and all-time numbers.
+  the deck page leads with the same and keeps an all-time section below.
 - **Version history** – a deck is created together with its starting list
   (v1). Each later version is a *minor* change (v1 → v1.1 → v1.2, a few card
   swaps) or a *major* one (→ v2, a new build). A version holds a Moxfield (or
