@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
 
 import { symbolName } from '@/components/icons';
+import { MobileHeader } from '@/components/MobileHeader';
 import { SideNav } from '@/components/SideNav';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -22,6 +23,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: palette.tabIconDefault,
         // Wide screens get the side rail and a page title inside each screen.
         headerShown: headerShown && !bp.wide,
+        header: (props) => <MobileHeader {...props} />,
         tabBarPosition: bp.wide ? 'left' : 'bottom',
         tabBarStyle: bp.wide ? undefined : { borderTopColor: palette.border, backgroundColor: palette.rail },
       }}>

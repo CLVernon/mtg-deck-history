@@ -36,7 +36,9 @@ User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
 ```
 app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks
 components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…),
-                Stats.tsx, DeckCard, DeckHero, SideNav, ManaPicker, forms/
+                Stats.tsx, DeckCard, DeckHero, SideNav (wide rail),
+                MobileHeader + MobileMenu (phone header and drawer),
+                SyncBanner (floating sync pill), ManaPicker, forms/
 hooks/          useFocusedQuery (re-runs a query on focus and on data changes),
                 useBreakpoint (compact < 700 ≤ medium < 1024 ≤ wide)
 lib/            Pure logic and data access. repo.ts is the only place SQL

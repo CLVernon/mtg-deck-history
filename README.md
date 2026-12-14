@@ -52,8 +52,12 @@ The app is a web app you can keep on your home screen like any other app.
   **Add to Home Screen**.
 
 It opens full screen with its own icon and keeps working without signal. On a
-desktop or tablet it lays itself out for the bigger screen: a navigation rail
-on the left, deck cards in a grid, and stats beside the lists.
+phone the three tabs along the bottom switch between Decks, Players and
+Opp. decks, and the menu button (≡) at the top right opens everything else:
+new deck, backup, GitHub sync, this guide and the feedback link. On a desktop
+or large tablet it lays itself out for the bigger screen: a navigation rail
+on the left with the same links, deck cards in a grid, and stats beside the
+lists.
 
 ## Decks
 
@@ -155,9 +159,9 @@ Setup, once per device:
    Developer settings → Personal access tokens → Fine-grained tokens. Limit
    it to that one repository and give it **Contents: Read and write**. The
    app's sync screen has a button that opens the right page.
-3. In the app, open **GitHub sync** (rail link on a wide screen, or the
-   Backup icon on the Decks tab and then GitHub sync), enter the repository
-   and paste the token. The token is stored only on that device.
+3. In the app, open **GitHub sync** (from the menu on a phone, or the rail
+   on a wide screen), enter the repository and paste the token. The token is
+   stored only on that device.
 
 When two devices have both changed things, their data is merged item by item
 rather than one side wiping out the other: new items from both sides are
@@ -199,8 +203,8 @@ needs a connection.
 ## Feedback
 
 Found a bug or want something added? Use **Report an issue or suggestion**
-inside the app (in the side rail on a wide screen, at the bottom of the
-Decks tab on a phone), or open an issue here:
+inside the app (in the menu on a phone, in the side rail on a wide screen),
+or open an issue here:
 <https://github.com/CLVernon/mtg-deck-history/issues>.
 
 ## For developers
