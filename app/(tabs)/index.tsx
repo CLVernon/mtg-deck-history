@@ -1,15 +1,19 @@
 import { Stack, useRouter } from 'expo-router';
 import { useMemo } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { DeckCard } from '@/components/DeckCard';
 import { SyncBanner } from '@/components/SyncBanner';
 import { Button, EmptyState, Grid, IconButton, Loading, PageHeader, Screen } from '@/components/ui';
+import { ISSUES_URL } from '@/constants/app';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { formatRate } from '@/lib/analytics';
 import { listDecks } from '@/lib/repo';
 
 export default function DecksScreen() {
   const router = useRouter();
+  const bp = useBreakpoint();
   const { data: decks, loading } = useFocusedQuery((db) => listDecks(db));
   const subtitle = useMemo(() => {
     if (!decks || decks.length === 0) return undefined;
@@ -54,6 +58,15 @@ export default function DecksScreen() {
           ))}
         </Grid>
       )}
+      {bp.wide ? null : (
+        <View style={styles.footer}>
+          <Button title="Report an issue or suggestion" variant="ghost" icon="feedback" onPress={() => void Linking.openURL(ISSUES_URL)} />
+        </View>
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  footer: { alignItems: 'center', marginTop: 8 },
+});

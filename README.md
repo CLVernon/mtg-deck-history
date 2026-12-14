@@ -87,6 +87,10 @@ cannot overwrite each other; the loser re-merges and pushes again. If
 something still goes wrong, the GitHub sync screen can replace either side
 with the other outright.
 
+Found a bug or want something added? The **Report an issue or suggestion**
+link (in the side rail on wide screens, at the bottom of the Decks tab on
+phones) opens this repository's issues page.
+
 ## Layout
 
 The app is responsive rather than just stretched. Phones get a single column

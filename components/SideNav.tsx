@@ -1,11 +1,13 @@
 import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { symbolName, type IconName } from './icons';
 import { Text, useTheme } from './Themed';
 import { pressFeedback } from './ui';
+
+import { ISSUES_URL } from '@/constants/app';
 
 /**
  * The navigation rail shown instead of the bottom tab bar on wide screens:
@@ -58,6 +60,7 @@ export function SideNav({ state, descriptors, emitter, navigateToTab }: BottomTa
         <RailLink icon="add" label="New deck" onPress={() => router.push('/deck/new')} />
         <RailLink icon="backup" label="Backup & transfer" onPress={() => router.push('/backup')} />
         <RailLink icon="sync" label="GitHub sync" onPress={() => router.push('/github-sync')} />
+        <RailLink icon="feedback" label="Report an issue or suggestion" onPress={() => void Linking.openURL(ISSUES_URL)} />
       </View>
     </View>
   );

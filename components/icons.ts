@@ -16,6 +16,7 @@ export const ICONS = {
   decks: { ios: 'rectangle.stack.fill', android: 'style' },
   players: { ios: 'person.2.fill', android: 'group' },
   opponentDecks: { ios: 'shield.lefthalf.filled', android: 'swords' },
+  feedback: { ios: 'exclamationmark.bubble', android: 'feedback' },
 } satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export function symbolName(icon: IconName) {
