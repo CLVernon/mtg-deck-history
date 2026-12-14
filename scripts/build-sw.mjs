@@ -59,6 +59,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // GitHub API and anything else go straight to the network
+  if (req.mode === 'navigate' && url.pathname.endsWith('/yield.html')) {
+    // The hand-off page is a real page of its own, not the app shell.
+    e.respondWith(fetch(req).catch(() => caches.match(req, { ignoreSearch: true })));
+    return;
+  }
   if (req.mode === 'navigate') {
     // Every route is the same single-page app: serve the shell from cache,
     // refresh it in the background, and fall back to cache when offline.

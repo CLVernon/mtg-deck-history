@@ -143,6 +143,12 @@ after each export that caches the whole app shell. Data lives in that
 browser's storage, so connect GitHub sync straight away to keep it safe and
 shared with other devices. For a store-style native build use EAS (above).
 
+The web database can only be open in one place at a time (it holds exclusive
+file handles, and Chrome on Android shares storage between a tab and the
+installed app). The most recently opened tab or window wins: the other one is
+sent to a small hand-off page with a button to take it back, so you never see
+a raw "no modification allowed" error.
+
 ### GitHub Pages
 
 `.github/workflows/deploy-pages.yml` builds the web app and publishes it to
