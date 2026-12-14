@@ -1,0 +1,111 @@
+/**
+ * The app's release history, newest first, as shown on the Version history
+ * page. `APP_VERSION` must match `version` in app.json and package.json
+ * (a unit test checks this), so bump all three together and add an entry
+ * whenever something a user can see changes.
+ */
+export type Release = {
+  /** Semantic version, e.g. "1.4.0". */
+  version: string;
+  /** ISO date (YYYY-MM-DD) the version was published. */
+  date: string;
+  /** One line that sums the release up. */
+  title: string;
+  /** What changed, in user terms, most important first. */
+  notes: string[];
+};
+
+export const APP_VERSION = '1.4.0';
+
+export const RELEASES: readonly Release[] = [
+  {
+    version: '1.4.0',
+    date: '2026-12-14',
+    title: 'Accounts, link codes and this page',
+    notes: [
+      'Sync now goes through one shared server: create an account with a passkey and every device signed in to it shares the same data.',
+      'Add a phone or another computer with a one-time link code shown on a device that is already signed in; no passkey transfer needed.',
+      'Each account has a row cap so one account cannot fill the shared database.',
+      'GitHub sync has been removed. Export a backup from Backup & transfer if you still want a file copy.',
+      'Colourless decks use an artifact brown instead of grey.',
+      'A deck that has a key card but no picture fetches its art the next time the Decks list or the deck page opens.',
+      'Home-screen shortcuts pick up the full-size logo.',
+      'Version history (this page) lives in the Help section of the menu.',
+    ],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-12-14',
+    title: 'Colour identity, key cards and a shared menu',
+    notes: [
+      'Decks carry a colour identity (tap the pips) and a key card whose art becomes the deck picture; both fill in from Scryfall.',
+      'Decks, players and opponent decks are ordered by when you last played them.',
+      'Sideboarding is entered as card rows with Scryfall names, and the match form shows cards in and out.',
+      'The phone header shows the app mark and a menu; the desktop side rail lists the same entries, including when sync last ran.',
+      'Suggestion lists float above the form instead of pushing it around.',
+      'Report an issue or suggestion straight from the menu.',
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '2026-12-14',
+    title: 'Works offline, installs on your phone, new look',
+    notes: [
+      'Install the web app on your home screen; it opens without a connection.',
+      'Opening the app in a second tab hands the data over instead of failing.',
+      'A responsive layout for phones, tablets and desktops, plus a new logo.',
+      'The deck banner leads with the current version’s record; match history is paged.',
+      'Deck stats are split by current version, and matches can be searched and filtered.',
+      'An opponent deck page shows your history against it, and match notes are kept per game.',
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-12-13',
+    title: 'Sync between devices',
+    notes: [
+      'Automatic sync between devices with row-level merging, so edits on two devices combine instead of overwriting each other.',
+      'The app is published as a web app on GitHub Pages.',
+      'Decks are created together with their first version, and versions can take minor numbers (v1.1).',
+      'Format and archetype pickers on the deck form.',
+      'While logging a match, earlier sideboarding against the same opponent deck is shown.',
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-13',
+    title: 'First release',
+    notes: [
+      'Decks with numbered versions, a sideboard guide per version and match results with game scores.',
+      'Date picker and play/draw tracking on every match.',
+      'Analytics per deck and version: win rate, record by opponent deck, play versus draw.',
+      'Backup to a file and restore on another device.',
+    ],
+  },
+];
+
+/** The newest release. */
+export function latestRelease(): Release {
+  return RELEASES[0];
+}
+
+/** "14 Dec 2026" for an ISO date; the raw string if it does not parse. */
+export function formatReleaseDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[Number(m[2]) - 1];
+  if (!month) return iso;
+  return `${Number(m[3])} ${month} ${m[1]}`;
+}
+
+/** Numeric comparison of "a.b.c" strings: negative when `a` is older than `b`. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}

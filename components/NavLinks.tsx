@@ -6,6 +6,7 @@ import type { IconName } from './icons';
 import { NavItem, NavSection } from './NavItems';
 
 import { GUIDE_URL, ISSUES_URL } from '@/constants/app';
+import { APP_VERSION } from '@/lib/changelog';
 import { useSyncStatus } from '@/lib/syncManager';
 import { syncSummary } from '@/lib/syncStatus';
 
@@ -74,6 +75,7 @@ export function NavLinks({
       <NavSection title="Help">
         <NavItem icon="guide" label="How to use the app" onPress={() => open(GUIDE_URL)} />
         <NavItem icon="feedback" label="Report an issue or suggestion" onPress={() => open(ISSUES_URL)} />
+        <NavItem icon="history" label="Version history" detail={`Version ${APP_VERSION}`} onPress={() => go('/changelog')} />
       </NavSection>
     </>
   );

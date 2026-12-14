@@ -126,6 +126,7 @@ lib/deckOptions.ts         Built-in format and archetype choices for the deck fo
 lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
 lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
+lib/changelog.ts           Release notes shown on the Version history page; APP_VERSION must match app.json (unit tested)
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
 lib/matchFilter.ts         Match search and filter rules (unit tested)
@@ -194,7 +195,7 @@ and, once signed in, in the sync server's database.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, cloud sync, key-card art, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
+npm test            # node --test on lib/ (analytics, backup, changelog, cloud sync, key-card art, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
 npm run check       # all three
 ```
 

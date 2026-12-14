@@ -251,6 +251,9 @@ inside the app (in the menu on a phone, in the side rail on a wide screen),
 or open an issue here:
 <https://github.com/CLVernon/mtg-deck-history/issues>.
 
+**Version history**, next to it in the Help section, lists every release
+and what changed, and shows which version you are on.
+
 ## For developers
 
 How it is built, how to run it locally, the sync and merge rules and the
