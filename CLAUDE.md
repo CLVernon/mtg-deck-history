@@ -1,0 +1,90 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository. Also read
+`AGENTS.md` (Expo conventions: versioned docs, `npx expo install`, Expo
+Router, never hand-edit `ios/` or `android/`).
+
+## What this is
+
+A personal Magic: The Gathering results tracker: decks → versions → matches,
+with a sideboard guide per version and analytics. Expo SDK 58, React Native,
+TypeScript, Expo Router, expo-sqlite. It ships as a GitHub Pages web app
+(installable PWA) and can be built natively with EAS. Data is local; optional
+sync goes through the GitHub contents API to a private repo the user owns.
+
+User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
+
+## Workflow
+
+- All work goes straight to `main`. Do not open pull requests or create
+  branches unless asked.
+- Before saying a task is done, run `npm run check` (typecheck, lint, unit
+  tests) and make sure it passes.
+- For anything visible, export the web app (`npm run web:build`) and check
+  it in a headless browser (Playwright is preinstalled in the cloud
+  environment) at a phone width and a desktop width. Serve `dist/` with a
+  static server that falls back to `index.html`.
+- Every push to `main` deploys to GitHub Pages via
+  `.github/workflows/deploy-pages.yml`.
+
+## Where things live
+
+```
+app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks
+components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…),
+                Stats.tsx, DeckCard, DeckHero, SideNav, ManaPicker, forms/
+hooks/          useFocusedQuery (re-runs a query on focus and on data changes),
+                useBreakpoint (compact < 700 ≤ medium < 1024 ≤ wide)
+lib/            Pure logic and data access. repo.ts is the only place SQL
+                reads/writes happen; db.ts holds schema + migrations.
+constants/      Colors.ts (theme tokens), app.ts (repo/issue URLs)
+public/         Web template (index.html with %BASE_URL% placeholders,
+                manifest, icons, yield.html hand-off page)
+scripts/        build-sw.mjs: fills placeholders and writes the service worker
+tests/          node --test suites for lib/ (run with npm test)
+assets/logo/    SVG sources for every icon
+```
+
+## Rules of the codebase
+
+- **Schema changes** are forward-only migrations in `lib/db.ts`: bump
+  `PRAGMA user_version` and append a block. Never edit an earlier block.
+- **New columns must flow through** `lib/types.ts`, `lib/repo.ts` (insert,
+  update, select), `lib/backup.ts` (export SELECT, `parse*` with a default so
+  older files still load, import INSERT) and `tests/fixtures.ts`. Sync and
+  merge work on the backup format, so this is what makes a field sync.
+- **Merging** (`lib/merge.ts`) is pure and keyed by `uid` + `updated_at`
+  with tombstones for deletes. Keep it pure and keep its tests passing.
+- **Keep logic in `lib/`** as pure functions with tests; screens and
+  components stay thin. Tests import `.ts` files directly through
+  `tests/register.mjs`.
+- **Responsive layout**: use `Screen` (width `narrow` for forms, `wide` for
+  dashboards), `Grid`, `Split` and `PageHeader` from `components/ui.tsx`
+  rather than ad-hoc media logic. Wide screens hide the tab header and show
+  the side rail; tab screens render `PageHeader` for their title.
+- **Deck accents**: `lib/accent.ts` → colour identity when set, otherwise a
+  hash of the name. Banner text is always white, so use the `deep` stops
+  behind text.
+- **Autocomplete overlays** float (absolute) and rely on `useCardLift` to
+  raise the enclosing Card. Any wrapper View between the input and the Card
+  needs a `zIndex` or later siblings paint over the list.
+- **Web specifics**: `web.output` is `single`; `+html.tsx` is not used, the
+  template is `public/index.html`. The SQLite database holds exclusive file
+  handles, so only one tab/window may have it open; `DatabaseGate` and
+  `lib/instanceLock.web.ts` handle hand-off. Service worker is cache-first
+  for assets and network-first for navigations.
+- **Lint gotchas**: React Compiler rules are on. Do not call setState
+  synchronously inside an effect (move it to the event handler); escape
+  apostrophes in JSX text.
+- **Alerts**: use `confirmAsync` / `notifyAsync` from `lib/confirm.ts`
+  (`Alert.alert` is a no-op on web).
+- **External services**: only Scryfall (key-card names and art) and the
+  GitHub API (sync). Both must fail soft so the app works offline.
+
+## Commands
+
+```bash
+npm run check        # tsc --noEmit + expo lint + node --test
+npm run web:build    # export web app into dist/ with service worker
+npx expo start       # dev server (press w for web)
+```

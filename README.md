@@ -1,221 +1,214 @@
 # MTG Deck History
 
-A mobile app for tracking a competitive Magic: The Gathering journey. Built with
-[Expo](https://expo.dev) (React Native + TypeScript), [Expo Router](https://docs.expo.dev/router/introduction/)
-and a local [SQLite](https://docs.expo.dev/versions/latest/sdk/sqlite/) database.
-Everything is stored on the device; no account or server is required.
+Track your competitive Magic: The Gathering journey: the decks you play, every
+version of each list, a sideboard guide per version, and all your match results,
+with win rates by deck, version, opponent and matchup.
 
-## What it does
+Your data lives on your own device. There is no account and no server; if you
+want it on more than one device, the app syncs through a private GitHub
+repository that you own.
 
-- **Decks** – the top level. Each deck has a name, format and archetype
-  (both offered from a built-in list plus anything you have used before),
-  a colour identity (W/U/B/R/G pips, or colourless) and a key card. The key
-  card is looked up on Scryfall as you type: its art becomes the deck's
-  picture in the list and the banner on its page, and its colour identity
-  fills in the deck's if you have not picked one. Decks without an identity
-  get a stable colour from their name instead. The deck list is ordered by
-  most recently played and shows each deck's record with its *current*
-  version; the deck page leads with the same and keeps an all-time section
-  below.
-- **Version history** – a deck is created together with its starting list
-  (v1). Each later version is a *minor* change (v1 → v1.1 → v1.2, a few card
-  swaps) or a *major* one (→ v2, a new build). A version holds a Moxfield (or
-  any other deck builder) link, an optional pasted text deck list, a label
-  such as "post-ban update", and notes. There is no deck builder on purpose;
-  link to the tool you already use.
-- **Sideboard guide per version** – one plan per opponent deck with cards in,
-  cards out and notes. Creating a new version can copy the previous version's
-  guide as a starting point.
-- **Match results** – logged against a deck version with date (native date
-  picker), opponent name, event, opponent deck, game wins / losses / draws,
-  whether game 1 was on the play or the draw, what was sideboarded, notes
-  per game (1, 2 and 3) plus overall match notes. Typing an opponent's name
-  shows the decks they have played before, with your record against each, as
-  one-tap chips. The form is meant to be open during the match: once the
-  opponent deck is typed it shows the sideboard guide entry for that version
-  and how this deck was sideboarded against that archetype before (grouped
-  into distinct plans with their record, last date, version, and whether
-  they match the guide), each with a one-tap "Use" button.
-- **Autocomplete** – event, opponent name and opponent deck fields suggest
-  previous entries (most recently used first) so names stay consistent.
-- **Deck overview** – record tiles for the current version and for all
-  versions, recent form, and the version list.
-- **Match search and filters** – free-text search across opponent, deck,
-  event, notes and sideboarding, plus filters by version, result, play/draw,
-  event and opponent deck, with the record of whatever is selected.
-- **Deck analytics** – match and game win rates, recent form, current streak,
-  play vs draw, and breakdowns by version, opponent deck, event and opponent.
-  Filter to any single version.
-- **Player analytics** – record against each opponent, by their deck, by your
-  deck, by event, with full match history.
-- **Opponent deck analytics** – record against each archetype, by your deck and
-  deck version, by pilot, plus every sideboard plan you have written for it.
+**Open the app:** <https://clvernon.github.io/mtg-deck-history/>
 
-- **GitHub sync** – keep the data in a private GitHub repository and use the
-  app on several devices. Connect each device with a fine-grained personal
-  access token (Contents: read and write on that one repository). From then on
-  every device pushes automatically a few seconds after each change and syncs
-  again whenever the app is opened; a banner on the Decks tab shows when a sync
-  is running or has failed. When two devices have both changed, their data is
-  merged row by row rather than one side overwriting the other (see
-  *How merging works*). The token is kept in the device keychain. Everything
-  works offline: changes queue on the device, the Decks tab says so, and
-  they sync by themselves as soon as a connection is back.
-- **Backup & transfer** (icon on the Decks tab) – export everything as one JSON
-  file and share it (AirDrop, iCloud Drive, Google Drive, email…), then import
-  it on another device. Import replaces that device's data after confirmation.
+---
 
-Win rates exclude draws. Match outcome is derived from game counts (more wins
-than losses is a match win).
+## Contents
 
-## How merging works
+- [Getting started](#getting-started)
+- [Install it on your phone](#install-it-on-your-phone)
+- [Decks](#decks)
+- [Versions](#versions)
+- [Sideboard guide](#sideboard-guide)
+- [Logging a match](#logging-a-match)
+- [Looking at your results](#looking-at-your-results)
+- [Using it on several devices](#using-it-on-several-devices)
+- [Backups](#backups)
+- [Offline use](#offline-use)
+- [Tips and troubleshooting](#tips-and-troubleshooting)
+- [Feedback](#feedback)
 
-Every deck, version, sideboard plan and match carries a device-independent id
-and a last-modified timestamp, and deleting one leaves a tombstone. A sync
-downloads the repository file, merges it with the local database and, if the
-result differs from either side, writes it back locally and pushes it:
+---
 
-- a row only one side knows about is added;
-- a row both sides have keeps whichever copy was edited most recently;
-- a row deleted on one side is deleted on the other, unless it was edited
-  after the deletion, in which case the edit wins;
-- two versions of the same deck created separately with the same number are
-  kept: the later one becomes the next point release (v2 and v2 → v2 and v2.1).
+## Getting started
 
-Pushes use the file's blob sha, so two devices pushing at the same moment
-cannot overwrite each other; the loser re-merges and pushes again. If
-something still goes wrong, the GitHub sync screen can replace either side
-with the other outright.
+1. Open the app link above in your browser, or install it on your phone (next
+   section).
+2. Tap **New deck**. Give it a name, format and archetype, pick its colour
+   identity, and optionally a key card. Fill in the first version: a label
+   such as "RCQ list" and a link to the list on Moxfield (or wherever you
+   build decks). The app has no deck builder on purpose; it links to the one
+   you already use.
+3. Open the deck and tap **Log match** after each round you play.
 
-Found a bug or want something added? The **Report an issue or suggestion**
-link (in the side rail on wide screens, at the bottom of the Decks tab on
-phones) opens this repository's issues page.
+That is the whole loop. Everything else is built on those matches.
 
-## Layout
+## Install it on your phone
 
-The app is responsive rather than just stretched. Phones get a single column
-with a bottom tab bar. From about 700 points the deck list and the opponent
-and player lists become grids and stat tiles sit four across. From 1024
-points the tab bar becomes a side rail with shortcuts to backup and sync,
-pages get a title bar, and the deck, version, player and opponent-deck pages
-lay their lists next to their stats; the match form puts sideboarding and
-notes beside the result. Each deck has an accent colour derived from its
-name, used for its card and the banner on its page. The breakpoints live in
-`lib/layout.ts` and the containers (`Screen`, `Grid`, `Split`, `PageHeader`)
-in `components/ui.tsx`.
+The app is a web app you can keep on your home screen like any other app.
 
-## Project layout
+- **Android:** open the app link in Chrome, open the menu (⋮) and choose
+  **Add to Home screen** or **Install app**.
+- **iPhone:** open the app link in Safari, tap the share button and choose
+  **Add to Home Screen**.
 
-```
-app.config.ts              Adds the optional web base path to app.json
-assets/logo/               Logo source (SVG): the five-colour ring around a results card
-public/                    Web template (manifest, icons, service worker registration)
-scripts/build-sw.mjs       Fills %BASE_URL% and writes the offline service worker
-app/                       Expo Router screens (file = route)
-  (tabs)/                  Decks · Players · Opponent decks
-  deck/[deckId]/           Deck overview, edit, matches, analytics
-    version/               New version, version detail, edit, sideboard guide
-    match/                 Log / edit match
-  player/[name].tsx        Player analytics
-  opponent-deck/[name].tsx Opponent deck analytics
-components/                UI primitives, forms, stats widgets, side rail, deck card and hero
-hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
-hooks/useBreakpoint.ts     Current window size class (compact / medium / wide)
-lib/layout.ts              Breakpoints and grid column maths (unit tested)
-lib/accent.ts              Per-deck accent colour from the deck name (unit tested)
-lib/db.ts                  SQLite schema and migrations
-lib/repo.ts                All database reads and writes
-lib/analytics.ts           Pure win-rate / grouping / form helpers (unit tested)
-lib/backup.ts              JSON backup export, validation and import (unit tested)
-lib/merge.ts               Row-level merge of two backups (unit tested)
-lib/githubSync.ts          GitHub contents-API client, sync planning and hashing (unit tested)
-lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge + push
-lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
-lib/changes.ts             In-app change events that trigger sync and screen reloads
-lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
-lib/deckOptions.ts         Built-in format and archetype choices for the deck form
-lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
-lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
-lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
-lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
-lib/matchFilter.ts         Match search and filter rules (unit tested)
-lib/paging.ts              Page maths for the deck page's match history (unit tested)
-lib/network.ts             Tells a lost connection from a server error (unit tested)
-lib/links.ts               Deck link normalisation and text deck-list parsing
-tests/                     Node test runner tests for lib/
-```
+It opens full screen with its own icon and keeps working without signal. On a
+desktop or tablet it lays itself out for the bigger screen: a navigation rail
+on the left, deck cards in a grid, and stats beside the lists.
 
-## Running it
+## Decks
 
-```bash
-npm install
-npx expo start          # then press i / a, or scan the QR code with Expo Go
-```
+The **Decks** tab lists your decks, most recently played first. Each card
+shows the deck's colour band, its key card art (or its initials), format and
+archetype, the version you are playing now, and your record with that
+version. The all-time record across older versions sits underneath when
+there is one.
 
-`expo-sqlite` is included in Expo Go, so no development build is needed to try it.
-For a store build use [EAS Build](https://docs.expo.dev/build/introduction/):
+When creating or editing a deck:
 
-```bash
-npx eas-cli@latest build --platform ios
-npx eas-cli@latest build --platform android
-```
+- **Format** and **Archetype** suggest common choices plus anything you have
+  typed before.
+- **Colour identity**: tap the W, U, B, R and G pips (or C for colourless).
+  The app names the combination for you, so W + R shows "Boros".
+- **Key card**: start typing a card name and pick it from the list (names
+  come from Scryfall). The card's art becomes the deck's picture, and if you
+  have not chosen colours yet, the card's colour identity fills them in.
 
-The app also runs on the web (`npx expo start --web`) using SQLite compiled to
-WebAssembly; `metro.config.js` contains the required `.wasm` asset and
-cross-origin isolation header settings.
+A deck's page opens with a banner in the deck's colours showing the current
+version's record, then tiles for the current version and for all versions,
+your recent form, the version list, and a paged match history.
 
-### Installing on a phone
+## Versions
 
-Open the GitHub Pages site on the phone and use **Add to Home Screen** (Safari
-share menu on iPhone, Chrome menu on Android). It installs with its own icon,
-opens full screen, and keeps working with no signal: `public/index.html`
-links a web app manifest and `scripts/build-sw.mjs` writes a service worker
-after each export that caches the whole app shell. Data lives in that
-browser's storage, so connect GitHub sync straight away to keep it safe and
-shared with other devices. For a store-style native build use EAS (above).
+A deck's list changes over time, and the app keeps every version so results
+stay tied to the exact list that earned them.
 
-The web database can only be open in one place at a time (it holds exclusive
-file handles, and Chrome on Android shares storage between a tab and the
-installed app). The most recently opened tab or window wins: the other one is
-sent to a small hand-off page with a button to take it back, so you never see
-a raw "no modification allowed" error.
+- The first version is **v1** and is created with the deck.
+- Tap **New version** on the deck page. Choose **Minor** for a few card swaps
+  (v1 becomes v1.1, then v1.2) or **Major** for a new build (v2). Give it a
+  label, a link to the list and, if you like, paste the deck list as text.
+- A new version can copy the previous version's sideboard guide as a
+  starting point.
 
-### GitHub Pages
+Match logging always picks the newest version by default; you can choose an
+older one if you are playing it.
 
-`.github/workflows/deploy-pages.yml` builds the web app and publishes it to
-GitHub Pages on every push to `main`. One-time setup: in the repository's
-**Settings → Pages**, set *Source* to **GitHub Actions**. The site is then
-served at `https://<owner>.github.io/<repo>/`.
+## Sideboard guide
 
-The workflow sets `EXPO_WEB_BASE_URL=/<repo>` so bundle and asset URLs carry
-the project-site prefix (`app.config.ts` turns it into Expo's
-`experiments.baseUrl`, and `scripts/build-sw.mjs` fills the same value into
-the `%BASE_URL%` placeholders of `public/index.html`); leave it unset for
-local development or a site served from a domain root. The web output is
-`single` (one `index.html`, copied to `404.html`) so that refreshing or
-deep-linking to any route loads the app. `npm run web:build` produces the
-same output locally in `dist/`.
+Each version has its own guide: one plan per opponent deck with cards in,
+cards out and notes. Open a version and tap **Add matchup**. The guide shows
+up by itself when you log a match against that deck, and the opponent-deck
+pages list every plan you have written against that archetype.
 
-The Pages site only hosts the app code. Data stays in the browser's own storage
-and, if GitHub sync is connected, in the private repository you choose.
+## Logging a match
 
-## Checks
+Tap **Log match** on a deck page. The form is meant to stay open while you
+play:
 
-```bash
-npm run typecheck   # tsc --noEmit
-npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, versions)
-npm run check       # all three
-```
+- **Date** defaults to today. **Event** (FNM, RCQ…), **Opponent** and
+  **Opponent deck** suggest what you have typed before, so names stay
+  consistent and your stats stay together.
+- Typing an opponent's name shows the decks they have played against you
+  before, with your record against each, as one-tap chips.
+- Once the opponent deck is in, the form shows your **sideboard guide** for
+  this version and matchup, and how you **sideboarded against that deck
+  before** (grouped into distinct plans with their record and whether they
+  match the guide). Each has a **Use** button that fills in the sideboarding
+  field.
+- Count **game wins, losses and draws** with the steppers; the match result
+  is worked out from them. Note whether game 1 was **on the play or the
+  draw**.
+- Write notes per game and overall match notes.
 
-## Data model
+Tap any match later to edit or delete it.
 
-```
-decks 1──* deck_versions 1──* sideboard_guide_entries
-  │               │
-  └───────* matches ┘        (a match references its deck and the version played)
-```
+## Looking at your results
 
-Every row also has a `uid` (shared across devices) and `updated_at`; a
-`tombstones` table records deletions so they sync. Schema changes go in
-`lib/db.ts` as a new numbered migration block.
+- **Deck page**: current-version and all-time tiles (matches, match win
+  rate, games, game win rate), recent form, and the full match history.
+  **Search & filter** finds matches by any text and filters by version,
+  result, play/draw, event and opponent deck, showing the record of whatever
+  is selected.
+- **Analytics** (button on the deck page): win rates, streak, play vs draw,
+  and breakdowns by version, opponent deck, event and opponent. Tap a version
+  to limit everything to it.
+- **Players** tab: your record against each opponent, by their deck, by your
+  deck and by event, with history.
+- **Opp. decks** tab: your record against each archetype, filterable to a
+  single one of your decks, with breakdowns by your deck and version, by
+  pilot, and every sideboard plan you have written for it.
+
+Win rates leave draws out. A match is a win when you won more games than you
+lost.
+
+## Using it on several devices
+
+Sync keeps the same data on your phone, tablet and computer through a private
+GitHub repository that only you can read. Each device pushes its changes a
+few seconds after you make them and picks up the others' changes whenever
+you open the app.
+
+Setup, once per device:
+
+1. On GitHub, create a **private** repository (empty is fine), for example
+   `mtg-deck-data`.
+2. Create a **fine-grained personal access token**: GitHub → Settings →
+   Developer settings → Personal access tokens → Fine-grained tokens. Limit
+   it to that one repository and give it **Contents: Read and write**. The
+   app's sync screen has a button that opens the right page.
+3. In the app, open **GitHub sync** (rail link on a wide screen, or the
+   Backup icon on the Decks tab and then GitHub sync), enter the repository
+   and paste the token. The token is stored only on that device.
+
+When two devices have both changed things, their data is merged item by item
+rather than one side wiping out the other: new items from both sides are
+kept, an item edited on both keeps the most recent edit, and deletions carry
+across. A banner on the Decks tab tells you when a sync is running, waiting
+for a connection, or has failed. If something ever goes wrong, the sync
+screen can replace either side with the other outright.
+
+## Backups
+
+**Backup & transfer** exports everything as a single file you can share or
+save (AirDrop, Google Drive, email…) and import on another device. Importing
+replaces that device's data after you confirm. If you use GitHub sync, the
+repository already holds the same file.
+
+## Offline use
+
+Everything works with no connection: logging, editing, browsing stats. If
+sync is set up, changes queue on the device, the Decks tab says
+"Offline · changes will sync when you are back online", and they sync by
+themselves as soon as you are connected again. Only the key-card lookup
+needs a connection.
+
+## Tips and troubleshooting
+
+- **Keep names consistent.** Stats group by exact opponent and deck names
+  (ignoring case). Use the suggestions rather than retyping.
+- **One window at a time.** The web app can be open in only one tab or
+  window per browser. If you open a second one, the older one steps aside
+  and offers a button to take over. On Android, the installed app and a
+  Chrome tab share the same storage, so the same rule applies.
+- **The icon or look is out of date on your phone.** The installed app
+  updates itself the next time it is opened with a connection. For a new
+  home-screen icon, remove the shortcut and add it again.
+- **Lost the device?** If you used GitHub sync, install the app on a new
+  device and connect the same repository; everything comes back.
+
+## Feedback
+
+Found a bug or want something added? Use **Report an issue or suggestion**
+inside the app (in the side rail on a wide screen, at the bottom of the
+Decks tab on a phone), or open an issue here:
+<https://github.com/CLVernon/mtg-deck-history/issues>.
+
+## For developers
+
+How it is built, how to run it locally, the sync and merge rules and the
+Pages deployment are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+---
+
+Card names and art come from [Scryfall](https://scryfall.com). Magic: The
+Gathering is © Wizards of the Coast. This is an unofficial fan project and
+is not affiliated with or endorsed by Wizards of the Coast.
