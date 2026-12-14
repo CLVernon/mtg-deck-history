@@ -8,10 +8,11 @@ The app is built with [Expo](https://expo.dev) (React Native + TypeScript),
 [SQLite](https://docs.expo.dev/versions/latest/sdk/sqlite/) database. On the
 web, SQLite runs as WebAssembly on top of the browser's private file system.
 
-## Sync providers
+## Sync
 
-Two providers share the same merge rules and background controller
-(`lib/syncManager.ts`); `lib/syncStore.ts` keeps exactly one connected.
+The background controller (`lib/syncManager.ts`) runs the account sync;
+`lib/syncStore.ts` holds the session and this device's cursor. GitHub file
+sync was removed in December 2026; its settings keys are cleared on launch.
 
 - **Account** (`lib/cloudSync.ts`, `lib/account.ts`, `lib/passkey*.ts`,
   `worker/`): one Cloudflare Worker and D1 database shared by every user,
@@ -47,15 +48,20 @@ Two providers share the same merge rules and background controller
   point `SYNC_SERVER_URL` at the Worker. Passkeys are bound to the hostname
   of the app's origin, so `ORIGINS` must list every address the app is
   served from.
-- **GitHub** (`lib/githubSync.ts`): the whole backup as one file in a
-  private repository, described next.
+- **Link codes**: a signed-in device asks `POST /link/code` for an
+  8-character one-time code (alphabet without 0/O/1/I, 10-minute expiry,
+  one live code per account, stored in `challenges`); `POST /auth/link`
+  from any origin redeems it for a session. This is how a device without a
+  usable passkey joins, including the native builds, which have no passkey
+  support yet (`lib/passkey.ts` is the stub; `lib/passkey.web.ts` is real).
 
 ## How merging works
 
 Every deck, version, sideboard plan and match carries a device-independent id
 and a last-modified timestamp, and deleting one leaves a tombstone. A sync
-downloads the repository file, merges it with the local database and, if the
-result differs from either side, writes it back locally and pushes it:
+receives the rows other devices wrote, merges them with the local database
+(`lib/merge.ts`, the same code that merges an imported backup) and writes
+the result back locally:
 
 - a row only one side knows about is added;
 - a row both sides have keeps whichever copy was edited most recently;
@@ -64,19 +70,11 @@ result differs from either side, writes it back locally and pushes it:
 - two versions of the same deck created separately with the same number are
   kept: the later one becomes the next point release (v2 and v2 → v2 and v2.1).
 
-Pushes use the file's blob sha, so two devices pushing at the same moment
-cannot overwrite each other; the loser re-merges and pushes again. If
-something still goes wrong, the GitHub sync screen can replace either side
-with the other outright.
-
-GitHub answers contents-API reads with `Cache-Control: max-age=60`, so a
-browser (or iOS's URL cache) would otherwise hand back the file as it was
-before the app's own push, complete with the old sha, and the next write
-would be refused with 409. Every read therefore uses `cache: 'no-store'` and
-a unique `nocache` query parameter. A refused write is retried within the
-same run after a short pause, and a background run that still fails is
-retried later with a growing delay (30 s, 1, 2, then 5 minutes) until one
-succeeds.
+The server applies each pushed row with the same rule (newest `updated_at`
+wins, a tombstone wins a tie), so two devices pushing at once never
+overwrite each other. If something still goes wrong, the account screen can
+re-send everything from a device or replace either side with the other
+outright.
 
 ## Layout
 
@@ -115,16 +113,14 @@ lib/repo.ts                All database reads and writes
 lib/analytics.ts           Pure win-rate / grouping / form helpers (unit tested)
 lib/backup.ts              JSON backup export, validation and import (unit tested)
 lib/merge.ts               Row-level merge of two backups (unit tested)
-lib/githubSync.ts          GitHub contents-API client, sync planning and hashing (unit tested)
 components/Overlay.tsx     Screen-level floating layer; autocomplete lists render here, anchored to their field
 lib/cloudSync.ts           Sync server client, row/backup conversion, change selection (unit tested)
-lib/account.ts             Create account / sign in / add passkey against the sync server
+lib/account.ts             Create account / sign in / link code / add passkey against the sync server
 lib/passkey.web.ts         WebAuthn via @simplewebauthn/browser; passkey.ts is the native stub
 worker/                    The shared Cloudflare Worker (accounts, passkeys, rows) and D1 migrations
 lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge + push
 lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
 lib/changes.ts             In-app change events that trigger sync and screen reloads
-lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
 lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
@@ -163,7 +159,7 @@ share menu on iPhone, Chrome menu on Android). It installs with its own icon,
 opens full screen, and keeps working with no signal: `public/index.html`
 links a web app manifest and `scripts/build-sw.mjs` writes a service worker
 after each export that caches the whole app shell. Data lives in that
-browser's storage, so connect GitHub sync straight away to keep it safe and
+browser's storage, so sign in to an account straight away to keep it safe and
 shared with other devices. For a store-style native build use EAS (above).
 
 The web database can only be open in one place at a time (it holds exclusive
@@ -189,14 +185,14 @@ deep-linking to any route loads the app. `npm run web:build` produces the
 same output locally in `dist/`.
 
 The Pages site only hosts the app code. Data stays in the browser's own storage
-and, if GitHub sync is connected, in the private repository you choose.
+and, once signed in, in the sync server's database.
 
 ## Checks
 
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, versions)
+npm test            # node --test on lib/ (analytics, backup, cloud sync, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
 npm run check       # all three
 ```
 

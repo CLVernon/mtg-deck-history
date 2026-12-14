@@ -21,7 +21,7 @@ export function formatAgo(iso: string, now: number = Date.now()): string {
   return new Date(t).toLocaleDateString();
 }
 
-/** One line saying whether GitHub sync is set up and healthy, and when it last completed, for menus. */
+/** One line saying whether sync is set up and healthy, and when it last completed, for menus. */
 export function syncSummary(status: SyncStatusLike, now: number = Date.now()): string {
   const synced = status.lastSyncedAt ? `last synced ${formatAgo(status.lastSyncedAt, now)}` : 'never synced';
   switch (status.state) {
@@ -64,4 +64,11 @@ export function describeOutcome(o: SyncOutcomeLike): string {
 export function formatWhen(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+/** After a failed background sync: retry after 30 s, then doubling up to 5 minutes, until a run succeeds. */
+export const RETRY_BACKOFF_MS = [30_000, 60_000, 120_000, 300_000];
+
+export function retryDelayFor(failures: number): number {
+  return RETRY_BACKOFF_MS[Math.min(Math.max(failures, 1), RETRY_BACKOFF_MS.length) - 1];
 }

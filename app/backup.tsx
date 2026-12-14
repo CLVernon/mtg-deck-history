@@ -97,10 +97,10 @@ export default function BackupScreen() {
       <SectionTitle>Sync</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
-          Keep the same data on every device automatically, with a free Deck History account (sign in with a passkey)
-          or a private GitHub repository. Recommended if you play on more than one device.
+          Keep the same data on every device automatically with a free Deck History account. Recommended if you play
+          on more than one device.
         </Text>
-        <Button title="Set up sync" icon="sync" onPress={() => router.push('/sync')} />
+        <Button title="Set up sync" icon="sync" onPress={() => router.push('/account')} />
       </Card>
 
       <SectionTitle>On this device</SectionTitle>

@@ -6,8 +6,8 @@ import type { Tombstone, TombstoneKind } from './types';
  * (see worker/). The user signs in with a passkey and gets a session
  * token. Rows travel one by one: each sync is a single request that
  * pushes what this device changed since its last push and brings back
- * what other devices wrote since its cursor. The same merge rules as
- * GitHub sync decide conflicts (lib/merge.ts).
+ * what other devices wrote since its cursor. lib/merge.ts decides
+ * conflicts.
  */
 export type CloudUser = { id: string; name: string };
 
@@ -21,6 +21,19 @@ export type CloudSyncConfig = {
 };
 
 export type CloudPasskey = { id: string; label: string; created_at: string; last_used_at: string | null; backed_up: number };
+
+/** Link codes: 8 characters from an alphabet without 0/O/1/I, shown as ABCD-EFGH. */
+export const LINK_CODE_LENGTH = 8;
+
+/** Uppercases and strips anything that is not a letter or digit (spaces, dashes, O/0 and I/1 mix-ups). */
+export function normalizeLinkCode(input: string): string {
+  return input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
+export function formatLinkCode(code: string): string {
+  const c = normalizeLinkCode(code);
+  return c.length === LINK_CODE_LENGTH ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+}
 
 export type SyncRequest = { device: string; cursor: number; push: SyncRow[]; limit?: number };
 export type SyncResponse = { rows: SyncRow[]; next: number; more: boolean; accepted: number };
@@ -124,6 +137,9 @@ export class CloudClient {
   login(challengeId: string, response: CredentialJSON): Promise<{ token: string; user: CloudUser }> {
     return this.request('POST', '/auth/login', { challengeId, response });
   }
+  linkDevice(code: string): Promise<{ token: string; user: CloudUser }> {
+    return this.request('POST', '/auth/link', { code });
+  }
 
   // Signed in
   me(): Promise<{ user: CloudUser; passkeys: CloudPasskey[]; rows: number; cap: number; seq: number }> {
@@ -143,6 +159,9 @@ export class CloudClient {
   }
   addPasskey(challengeId: string, response: CredentialJSON, label: string): Promise<{ passkey: CloudPasskey }> {
     return this.request('POST', '/passkeys', { challengeId, response, label });
+  }
+  createLinkCode(): Promise<{ code: string; expires_at: string }> {
+    return this.request('POST', '/link/code', {});
   }
   removePasskey(id: string): Promise<{ ok: boolean }> {
     return this.request('DELETE', `/passkeys/${encodeURIComponent(id)}`);

@@ -69,7 +69,7 @@ export function NavLinks({
       <NavSection title="Tools">
         <NavItem icon="add" label="New deck" onPress={() => go('/deck/new')} />
         <NavItem icon="backup" label="Backup & transfer" onPress={() => go('/backup')} />
-        <NavItem icon="sync" label="Sync" detail={syncSummary(sync, now)} onPress={() => go('/sync')} />
+        <NavItem icon="sync" label="Account & sync" detail={syncSummary(sync, now)} onPress={() => go('/account')} />
       </NavSection>
       <NavSection title="Help">
         <NavItem icon="guide" label="How to use the app" onPress={() => open(GUIDE_URL)} />

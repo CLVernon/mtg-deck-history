@@ -8,6 +8,7 @@
  *                                               → { token, user }
  *   POST /auth/login/options                    → { options, challengeId }
  *   POST /auth/login { challengeId, response }  → { token, user }
+ *   POST /auth/link { code }                    → { token, user }   (any origin; no passkey needed)
  *
  * Signed in (`Authorization: Bearer <token>` from the calls above):
  *   GET    /me                                  → { user, passkeys, rows, cap, seq }
@@ -18,6 +19,8 @@
  *   GET    /snapshot                            → every row of the user
  *   POST   /replace { device, rows }            → wipe the user's rows, store these
  *                                                 (minus tombstones older than 90 days)
+ *   POST   /link/code                           → { code, expires_at }: a one-time code
+ *                                                 another device signs in with for 10 minutes
  *   POST   /passkeys/options                    → { options, challengeId }
  *   POST   /passkeys { challengeId, response, label? }
  *   DELETE /passkeys/<id>
@@ -91,6 +94,10 @@ const MAX_NAME = 60;
 /** Statements per D1 batch; each upsert binds 7 values. */
 const CHUNK = 50;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const LINK_CODE_TTL_MS = 10 * 60 * 1000;
+const LINK_CODE_LENGTH = 8;
+/** No 0/O or 1/I, so a code read out loud or typed from a screen is unambiguous. */
+const LINK_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 365;
 
 /**
@@ -145,12 +152,15 @@ export default {
           return withCors(await loginOptions(env, request));
         case 'POST /auth/login':
           return withCors(await login(env, request));
+        case 'POST /auth/link':
+          return withCors(await linkDevice(env, request));
       }
       const user = await authenticate(request, env);
       if (route === 'GET /me') return withCors(await me(env, user));
       if (route === 'POST /sync') return withCors(await sync(env, user, request));
       if (route === 'GET /snapshot') return withCors(await snapshot(env, user));
       if (route === 'POST /replace') return withCors(await replace(env, user, request));
+      if (route === 'POST /link/code') return withCors(await createLinkCode(env, user));
       if (route === 'POST /passkeys/options') return withCors(await addPasskeyOptions(env, user, request));
       if (route === 'POST /passkeys') return withCors(await addPasskey(env, user, request));
       if (request.method === 'DELETE' && url.pathname.startsWith('/passkeys/')) {
@@ -432,6 +442,48 @@ function parseTransports(raw: string): string[] {
   } catch {
     return [];
   }
+}
+
+// ---------------------------------------------------------------------------
+// Device link codes
+// ---------------------------------------------------------------------------
+
+function randomLinkCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(LINK_CODE_LENGTH));
+  return [...bytes].map((b) => LINK_CODE_ALPHABET[b % LINK_CODE_ALPHABET.length]).join('');
+}
+
+/** Uppercases and strips anything but letters and digits; the app does the same before sending. */
+function normalizeLinkCode(value: unknown): string {
+  return typeof value === 'string' ? value.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1') : '';
+}
+
+async function createLinkCode(env: Env, user: { id: string }): Promise<Response> {
+  const account = await env.DB.prepare('SELECT id FROM users WHERE id = ?1').bind(user.id).first<{ id: string }>();
+  if (!account) throw new HttpError(404, 'That account no longer exists.');
+  const code = randomLinkCode();
+  const expiresAt = new Date(Date.now() + LINK_CODE_TTL_MS).toISOString();
+  // One live code per account: a new one replaces the last.
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM challenges WHERE kind = 'link' AND (user_id = ?1 OR expires_at < ?2)").bind(user.id, new Date().toISOString()),
+    env.DB.prepare("INSERT INTO challenges (id, kind, challenge, user_id, name, expires_at) VALUES (?1, 'link', ?2, ?3, NULL, ?4)").bind(randomId(), code, user.id, expiresAt),
+  ]);
+  return json({ code, expires_at: expiresAt });
+}
+
+async function linkDevice(env: Env, request: Request): Promise<Response> {
+  const body = await readBody<{ code?: unknown }>(request);
+  const code = normalizeLinkCode(body.code);
+  if (code.length !== LINK_CODE_LENGTH) throw new HttpError(400, `A link code has ${LINK_CODE_LENGTH} letters and digits.`);
+  const row = await env.DB.prepare("SELECT * FROM challenges WHERE kind = 'link' AND challenge = ?1").bind(code).first<ChallengeRow>();
+  if (row) await env.DB.prepare('DELETE FROM challenges WHERE id = ?1').bind(row.id).run();
+  if (!row || row.expires_at < new Date().toISOString() || !row.user_id) {
+    throw new HttpError(400, 'That link code is wrong or has expired. Codes last 10 minutes; show a new one on the signed-in device.');
+  }
+  const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(row.user_id).first<User>();
+  if (!user) throw new HttpError(404, 'That account no longer exists.');
+  const { row_count, ...publicUser } = user;
+  return json({ token: await issueToken(env, user.id), user: publicUser });
 }
 
 // ---------------------------------------------------------------------------

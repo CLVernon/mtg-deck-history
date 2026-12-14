@@ -3,9 +3,9 @@ import { Platform } from 'react-native';
 
 import { SYNC_SERVER_URL } from '@/constants/app';
 
-import { CloudClient, emptyCloudMeta, type CloudPasskey, type CloudSyncConfig } from './cloudSync';
+import { CloudClient, emptyCloudMeta, formatLinkCode, LINK_CODE_LENGTH, normalizeLinkCode, type CloudPasskey, type CloudSyncConfig } from './cloudSync';
 import { createPasskey, passkeysSupported, usePasskey } from './passkey';
-import { clearSyncConfig, saveCloudMeta, saveCloudSyncConfig } from './syncStore';
+import { saveCloudMeta, saveCloudSyncConfig } from './syncStore';
 
 /**
  * The account side of cloud sync: create an account or sign in with a
@@ -24,7 +24,6 @@ export function passkeyLabel(): string {
 
 async function storeSession(token: string, user: CloudSyncConfig['user']): Promise<CloudSyncConfig> {
   const config: CloudSyncConfig = { url: SYNC_SERVER_URL, token, user, autoSync: true };
-  await clearSyncConfig();
   await saveCloudSyncConfig(config);
   await saveCloudMeta({ ...emptyCloudMeta });
   return config;
@@ -55,4 +54,18 @@ export async function addPasskey(config: CloudSyncConfig): Promise<CloudPasskey>
   const response = await createPasskey(options as PublicKeyCredentialCreationOptionsJSON);
   const result = await client.addPasskey(challengeId, response, passkeyLabel());
   return result.passkey;
+}
+
+/** A one-time code shown on a signed-in device so another device can join the account. */
+export async function createLinkCode(config: CloudSyncConfig): Promise<{ code: string; expiresAt: string }> {
+  const result = await new CloudClient(config).createLinkCode();
+  return { code: formatLinkCode(result.code), expiresAt: result.expires_at };
+}
+
+/** Signs this device in with a link code from another device. */
+export async function signInWithCode(code: string): Promise<CloudSyncConfig> {
+  const normalized = normalizeLinkCode(code);
+  if (normalized.length !== LINK_CODE_LENGTH) throw new Error(`A link code has ${LINK_CODE_LENGTH} letters and digits.`);
+  const result = await new CloudClient({ url: SYNC_SERVER_URL }).linkDevice(normalized);
+  return storeSession(result.token, result.user);
 }

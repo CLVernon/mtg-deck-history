@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
@@ -6,30 +5,31 @@ import { StyleSheet, Switch, View } from 'react-native';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Field, ListItem, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
-import { addPasskey, createAccount, passkeysSupported, signIn } from '@/lib/account';
+import { addPasskey, createAccount, createLinkCode, passkeysSupported, signIn, signInWithCode } from '@/lib/account';
 import { exportBackup, importBackup, summarizeBackup } from '@/lib/backup';
 import { emitChange } from '@/lib/changes';
-import { backupToRows, CloudClient, rowsToBackup, type CloudPasskey } from '@/lib/cloudSync';
+import { backupToRows, CloudClient, rowsToBackup, type CloudPasskey, type CloudSyncConfig } from '@/lib/cloudSync';
 import { confirmAsync } from '@/lib/confirm';
 import { PasskeyCancelled } from '@/lib/passkey';
 import { pokeSyncController, requestSyncNow, useSyncStatus } from '@/lib/syncManager';
 import { describeOutcome, formatWhen } from '@/lib/syncStatus';
-import { clearCloudSyncConfig, loadCloudMeta, loadCloudSyncConfig, loadInstallId, loadSyncConfig, markCloudResync, saveCloudMeta, saveCloudSyncConfig } from '@/lib/syncStore';
+import { clearCloudSyncConfig, loadCloudMeta, loadCloudSyncConfig, loadInstallId, markCloudResync, saveCloudMeta, saveCloudSyncConfig } from '@/lib/syncStore';
 
 /**
  * The user's account on the shared sync server: sign in or create an
- * account with a passkey, manage passkeys, and control syncing.
+ * account with a passkey, join from another device with a link code,
+ * manage passkeys, and control syncing.
  */
 export default function AccountScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
-  const router = useRouter();
   const sync = useSyncStatus();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [linkCode, setLinkCode] = useState<{ code: string; expiresAt: string } | null>(null);
   const { data, reload } = useFocusedQuery(async () => {
-    const [config, meta, github] = await Promise.all([loadCloudSyncConfig(), loadCloudMeta(), loadSyncConfig()]);
+    const [config, meta] = await Promise.all([loadCloudSyncConfig(), loadCloudMeta()]);
     let passkeys: CloudPasskey[] | null = null;
     let accountError: string | null = null;
     if (config) {
@@ -39,7 +39,7 @@ export default function AccountScreen() {
         accountError = e instanceof Error ? e.message : String(e);
       }
     }
-    return { config, meta, githubConnected: github !== null, passkeys, accountError };
+    return { config, meta, passkeys, accountError };
   });
 
   const run = async (work: () => Promise<string | null>) => {
@@ -60,15 +60,6 @@ export default function AccountScreen() {
   if (!data) return <Loading />;
   const { config, meta } = data;
 
-  const confirmSwitch = async () => {
-    if (!data.githubConnected) return true;
-    return confirmAsync(
-      'Switch from GitHub sync?',
-      'Only one sync method can be on at a time. GitHub sync is turned off on this device; nothing on GitHub is deleted.',
-      'Switch'
-    );
-  };
-
   if (!config) {
     return (
       <Screen width="narrow">
@@ -78,28 +69,23 @@ export default function AccountScreen() {
           message={message}
           onCreate={(name) =>
             run(async () => {
-              if (!(await confirmSwitch())) return null;
               const created = await createAccount(name);
               pokeSyncController();
               return `Welcome, ${created.user.name}. This device’s data is being sent to your account.`;
             })
           }
-          onSignIn={() =>
-            run(async () => {
-              if (!(await confirmSwitch())) return null;
-              const signedIn = await signIn();
-              const me = await new CloudClient(signedIn).me();
-              pokeSyncController();
-              return me.rows > 0
-                ? `Signed in as ${signedIn.user.name}. Your account holds ${me.rows} rows; merging them with this device now.`
-                : `Signed in as ${signedIn.user.name}. This device’s data is being sent to your account.`;
-            })
-          }
-          onOther={() => router.replace('/sync')}
+          onSignIn={() => run(() => signInAndReport(signIn))}
+          onLink={(code) => run(() => signInAndReport(() => signInWithCode(code)))}
         />
       </Screen>
     );
   }
+
+  const showLinkCode = () =>
+    run(async () => {
+      setLinkCode(await createLinkCode(config));
+      return null;
+    });
 
   const syncNow = () =>
     run(async () => {
@@ -118,6 +104,15 @@ export default function AccountScreen() {
     run(async () => {
       const passkey = await addPasskey(config);
       return `Added the passkey “${passkey.label || 'Passkey'}”.`;
+    });
+
+  const signOut = () =>
+    run(async () => {
+      const ok = await confirmAsync('Sign out?', 'This device stops syncing and keeps its data. Nothing in your account is deleted.', 'Sign out');
+      if (!ok) return null;
+      await clearCloudSyncConfig();
+      setLinkCode(null);
+      return 'Signed out.';
     });
 
   const removePasskey = (passkey: CloudPasskey) =>
@@ -169,14 +164,6 @@ export default function AccountScreen() {
       return 'Replaced this device’s data with your account’s.';
     });
 
-  const signOut = () =>
-    run(async () => {
-      const ok = await confirmAsync('Sign out?', 'This device stops syncing and keeps its data. Nothing in your account is deleted.', 'Sign out');
-      if (!ok) return null;
-      await clearCloudSyncConfig();
-      return 'Signed out.';
-    });
-
   const deleteAccount = () =>
     run(async () => {
       const ok = await confirmAsync(
@@ -187,6 +174,7 @@ export default function AccountScreen() {
       if (!ok) return null;
       await new CloudClient(config).deleteAccount();
       await clearCloudSyncConfig();
+      setLinkCode(null);
       return 'Account deleted.';
     });
 
@@ -260,10 +248,30 @@ export default function AccountScreen() {
         </View>
       ) : null}
 
+      <SectionTitle>Link another device</SectionTitle>
+      <Card>
+        <Text muted style={styles.body}>
+          The quickest way to add a phone or computer: show a code here, then on the other device open Account and
+          enter it under “Have a link code?”. The code works once and expires after 10 minutes.
+        </Text>
+        {linkCode ? (
+          <View style={[styles.codeBox, { backgroundColor: theme.tintSoft }]}>
+            <Text style={[styles.code, { color: theme.tint }]} selectable>
+              {linkCode.code}
+            </Text>
+            <Text muted style={styles.meta}>
+              Valid until {formatWhen(linkCode.expiresAt)}
+            </Text>
+          </View>
+        ) : null}
+        <Button title={linkCode ? 'Show a new code' : 'Show a link code'} variant={linkCode ? 'secondary' : 'primary'} onPress={showLinkCode} disabled={busy} />
+      </Card>
+
       <SectionTitle>Passkeys</SectionTitle>
       <Text muted style={styles.body}>
-        A passkey signs you in without a password. Create one on each device you use, or sign in on a new device with
-        a passkey synced through your phone or password manager.
+        A passkey signs you in without a password. Each device can hold its own, and a passkey saved on a phone also
+        signs in a computer by scanning a QR code. When adding one on a computer, the prompt can save it to your phone
+        instead.
       </Text>
       {data.accountError ? (
         <Card>
@@ -282,7 +290,7 @@ export default function AccountScreen() {
           }
         />
       ))}
-      <Button title="Add a passkey for this device" variant="secondary" icon="add" onPress={addThisDevice} disabled={busy || !passkeysSupported()} />
+      <Button title="Add a passkey" variant="secondary" icon="add" onPress={addThisDevice} disabled={busy || !passkeysSupported()} />
 
       <SectionTitle>How it works</SectionTitle>
       <Card>
@@ -309,24 +317,34 @@ export default function AccountScreen() {
   );
 }
 
+async function signInAndReport(doSignIn: () => Promise<CloudSyncConfig>): Promise<string> {
+  const signedIn = await doSignIn();
+  const me = await new CloudClient(signedIn).me();
+  pokeSyncController();
+  return me.rows > 0
+    ? `Signed in as ${signedIn.user.name}. Your account holds ${me.rows} rows; merging them with this device now.`
+    : `Signed in as ${signedIn.user.name}. This device’s data is being sent to your account.`;
+}
+
 function SignedOut({
   busy,
   error,
   message,
   onCreate,
   onSignIn,
-  onOther,
+  onLink,
 }: {
   busy: boolean;
   error: string | null;
   message: string | null;
   onCreate: (name: string) => void;
   onSignIn: () => void;
-  onOther: () => void;
+  onLink: (code: string) => void;
 }) {
   const theme = useTheme();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | undefined>();
+  const [code, setCode] = useState('');
   const supported = passkeysSupported();
 
   const create = () => {
@@ -347,8 +365,8 @@ function SignedOut({
       {!supported ? (
         <Card>
           <Text style={{ color: theme.bad }}>
-            Passkeys are not available here. Open the app in a recent browser (Safari, Chrome, Edge or Firefox) to
-            create an account or sign in.
+            Passkeys are not available here. Sign in with a link code from a device that is already signed in, or open
+            the app in a recent browser (Safari, Chrome, Edge or Firefox) to create an account.
           </Text>
         </Card>
       ) : null}
@@ -358,6 +376,22 @@ function SignedOut({
           Use a passkey saved on this device, or one on your phone: the browser shows a QR code to scan.
         </Text>
         <Button title="Sign in with a passkey" onPress={onSignIn} disabled={busy || !supported} />
+      </Card>
+      <Card>
+        <Text style={styles.stepTitle}>Have a link code?</Text>
+        <Text muted style={styles.body}>
+          On a device that is already signed in, open Account → Link another device → Show a link code, then enter it
+          here.
+        </Text>
+        <Field
+          label="Link code"
+          value={code}
+          onChangeText={setCode}
+          placeholder="ABCD-EFGH"
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+        <Button title="Sign in with the code" variant="secondary" onPress={() => onLink(code)} disabled={busy || code.trim() === ''} />
       </Card>
       <Card>
         <Text style={styles.stepTitle}>New here?</Text>
@@ -375,7 +409,8 @@ function SignedOut({
         />
         <Button title="Create account with a passkey" variant="secondary" onPress={create} disabled={busy || !supported} />
         <Text muted style={styles.meta}>
-          Only your name and your decks and matches are stored. No email, no password.
+          Only your name and your decks and matches are stored. No email, no password. Best done on your phone: a
+          passkey there also signs in your computer by QR code.
         </Text>
       </Card>
       {message ? (
@@ -388,7 +423,6 @@ function SignedOut({
           <Text style={{ color: theme.bad }}>{error}</Text>
         </View>
       ) : null}
-      <Button title="Use a different sync method" variant="ghost" onPress={onOther} />
     </>
   );
 }
@@ -402,4 +436,6 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   switchLabel: { fontSize: 15, fontWeight: '500' },
   notice: { borderRadius: 10, padding: 12 },
+  codeBox: { borderRadius: 12, padding: 16, alignItems: 'center', gap: 4 },
+  code: { fontSize: 32, fontWeight: '700', letterSpacing: 4, fontVariant: ['tabular-nums'] },
 });

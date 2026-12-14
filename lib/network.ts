@@ -1,6 +1,6 @@
 /**
  * True when an error means the request never reached the server (no signal,
- * airplane mode, DNS down), as opposed to a response GitHub sent back.
+ * airplane mode, DNS down), as opposed to a response the server sent back.
  * fetch rejects with a TypeError in that case on every platform; the
  * messages differ by engine so only the type and a few phrases are checked.
  */

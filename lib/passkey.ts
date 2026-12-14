@@ -14,11 +14,11 @@ export function passkeysSupported(): boolean {
 }
 
 export async function createPasskey(_options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
-  throw new Error('Passkeys are only available in the web app for now. Open the app in a browser to create or sign in to an account.');
+  throw new Error('Passkeys are only available in the web app for now. Sign in here with a link code from a device that is already signed in.');
 }
 
 export async function usePasskey(_options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> {
-  throw new Error('Passkeys are only available in the web app for now. Open the app in a browser to create or sign in to an account.');
+  throw new Error('Passkeys are only available in the web app for now. Sign in here with a link code from a device that is already signed in.');
 }
 
 export class PasskeyCancelled extends Error {

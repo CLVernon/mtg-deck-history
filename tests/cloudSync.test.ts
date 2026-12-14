@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { backupToRows, changedSince, CloudClient, CloudError, rowsToBackup, type SyncRow } from '../lib/cloudSync.ts';
+import { backupToRows, changedSince, CloudClient, CloudError, formatLinkCode, normalizeLinkCode, rowsToBackup, type SyncRow } from '../lib/cloudSync.ts';
 import { mergeBackups } from '../lib/merge.ts';
 import { valid } from './fixtures.ts';
+
+describe('link codes', () => {
+  it('normalizes what a person types and formats what a screen shows', () => {
+    assert.equal(normalizeLinkCode(' abcd-efgh '), 'ABCDEFGH');
+    assert.equal(normalizeLinkCode('abco efgi'), 'ABC0EFG1');
+    assert.equal(formatLinkCode('abcdefgh'), 'ABCD-EFGH');
+    assert.equal(formatLinkCode('abc'), 'ABC');
+  });
+});
 
 describe('rows and backups', () => {
   it('round-trips a backup through sync rows, tombstones included', () => {

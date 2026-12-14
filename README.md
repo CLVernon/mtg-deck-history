@@ -4,9 +4,9 @@ Track your competitive Magic: The Gathering journey: the decks you play, every
 version of each list, a sideboard guide per version, and all your match results,
 with win rates by deck, version, opponent and matchup.
 
-Your data lives on your own device. There is no account and no server; if you
-want it on more than one device, the app syncs through a private GitHub
-repository that you own.
+Your data lives on your own device. If you want it on more than one device, a
+free account (sign in with a passkey, no password) keeps every device the
+same.
 
 **Open the app:** <https://clvernon.github.io/mtg-deck-history/>
 
@@ -54,7 +54,7 @@ The app is a web app you can keep on your home screen like any other app.
 It opens full screen with its own icon and keeps working without signal. On a
 phone the three tabs along the bottom switch between Decks, Players and
 Opp. decks, and the menu button (≡) at the top right opens everything else:
-new deck, backup, GitHub sync, this guide and the feedback link. On a desktop
+new deck, backup, account & sync, this guide and the feedback link. On a desktop
 or large tablet it lays itself out for the bigger screen: a navigation rail
 on the left with the same links, deck cards in a grid, and stats beside the
 lists.
@@ -153,25 +153,35 @@ lost.
 
 Sync keeps the same data on your phone, tablet and computer. Each device
 pushes its changes a few seconds after you make them and picks up the
-others' changes whenever you open the app. Open **Sync** from the menu on a
-phone or the rail on a wide screen and pick one of two ways to do it. Only
-one can be on at a time.
+others' changes whenever you open the app.
 
-### Deck History account (recommended)
+### Your account
 
-Free, and nothing to install. Open **Sync → Sign in or create an account**,
-enter a name and create a passkey: your phone or computer confirms it is you
-with Face ID, Touch ID, Windows Hello or a PIN, and there is no password.
-Only your name and your decks and matches are stored.
+Free, and nothing to install. Open **Account & sync** from the menu on a
+phone or the rail on a wide screen, enter a name and create a passkey: your
+phone or computer confirms it is you with Face ID, Touch ID, Windows Hello
+or a PIN, and there is no password. Only your name and your decks and
+matches are stored. Start on your phone if you can: a passkey saved there
+also signs in a computer by scanning a QR code.
 
-On another device, open the same screen and choose **Sign in with a
-passkey**. If your passkeys sync through iCloud Keychain, Google Password
-Manager or a password manager, the passkey is already there; otherwise the
-browser shows a QR code to scan with the phone that holds it. Once signed
-in, **Add a passkey for this device** saves one locally so you never need
-the phone again. The account screen lists every passkey and can remove one,
-sign the device out (its data stays), or delete the account and everything
-stored for it. An account can hold 25,000 rows (a deck, a version, a
+### Adding another device
+
+The quickest way is a link code. On the device that is signed in, open
+**Account & sync → Link another device → Show a link code**. On the new
+device, open **Account & sync**, enter the code under **Have a link code?**
+and it is signed in. A code works once and expires after 10 minutes.
+
+Alternatively choose **Sign in with a passkey** on the new device. If your
+passkeys sync through iCloud Keychain, Google Password Manager or a password
+manager, the passkey is already there; a passkey held on a phone can also
+sign in a computer through a QR code. A Windows Hello passkey stays on that
+PC, which is what the link code is for.
+
+Once signed in, **Add a passkey** saves one on that device so it can sign in
+by itself next time; on a computer the prompt can also save it to your
+phone. The account screen lists every passkey and can remove one, sign the
+device out (its data stays), or delete the account and everything stored
+for it. An account can hold 25,000 rows (a deck, a version, a
 sideboard plan or a match is one row each), which is more than a lifetime of
 matches; if it ever fills up, delete what you no longer need on one device
 and use **Replace the account with this device**.
@@ -182,22 +192,6 @@ builds cannot create or use one yet.
 The account lives on the app's shared sync server, a Cloudflare Worker and
 D1 database run by the project; see `docs/DEVELOPMENT.md` for how to host
 your own.
-
-### GitHub sync
-
-Keep everything as one file in a private GitHub repository. Nothing to
-deploy, and the repository history is a log of your data, but every change
-re-uploads the whole file, tokens expire within a year, and the file cannot
-grow past 1 MB.
-
-1. On GitHub, create a **private** repository (empty is fine), for example
-   `mtg-deck-data`.
-2. Create a **fine-grained personal access token**: GitHub → Settings →
-   Developer settings → Personal access tokens → Fine-grained tokens. Limit
-   it to that one repository and give it **Contents: Read and write**. The
-   app's sync screen has a button that opens the right page.
-3. In the app, open **Sync → Set up GitHub sync**, enter the repository and
-   paste the token. The token is stored only on that device.
 
 ### How conflicts are handled
 
@@ -214,8 +208,8 @@ outright.
 
 **Backup & transfer** exports everything as a single file you can share or
 save (AirDrop, Google Drive, email…) and import on another device. Importing
-replaces that device's data after you confirm. If you use GitHub sync, the
-repository already holds the same file.
+replaces that device's data after you confirm. With an account, a backup
+file is a belt-and-braces copy; the account already holds everything.
 
 ## Offline use
 
@@ -236,8 +230,9 @@ needs a connection.
 - **The icon or look is out of date on your phone.** The installed app
   updates itself the next time it is opened with a connection. For a new
   home-screen icon, remove the shortcut and add it again.
-- **Lost the device?** If you used GitHub sync, install the app on a new
-  device and connect the same repository; everything comes back.
+- **Lost the device?** If you had an account, install the app on a new
+  device and sign in with a passkey from another device, or with a link code
+  shown on one; everything comes back. A backup file restores the rest.
 
 ## Feedback
 
