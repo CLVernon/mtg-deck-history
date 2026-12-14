@@ -152,7 +152,6 @@ export function DeckForm({
           The card that stands for this deck. Its art becomes the deck picture, and its colours fill in the identity when none
           is picked yet.
         </Text>
-        {/* zIndex keeps the suggestion list above the button that follows this row. */}
         <View style={styles.keyCardRow}>
           <View style={styles.keyCardField}>
             <AutocompleteInput
@@ -199,7 +198,7 @@ export function DeckForm({
 
 const styles = StyleSheet.create({
   hint: { fontSize: 13 },
-  keyCardRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', zIndex: 1 },
-  keyCardField: { flex: 1, zIndex: 1 },
+  keyCardRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  keyCardField: { flex: 1 },
   art: { width: 96, height: 70, borderRadius: 10, marginTop: 24 },
 });

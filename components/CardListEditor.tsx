@@ -68,8 +68,7 @@ export function CardListEditor({
       {rows.map((row, i) => {
         const last = i === rows.length - 1;
         return (
-          // Earlier rows sit above later ones so an open suggestion list is not painted over.
-          <View key={row.id} style={[styles.row, { zIndex: rows.length - i }]}>
+          <View key={row.id} style={styles.row}>
             <View style={[styles.stepper, { borderColor: theme.border, backgroundColor: theme.cardMuted, opacity: last && row.name === '' ? 0.45 : 1 }]}>
               <StepButton label={`Fewer ${row.name || 'copies'}`} text="−" disabled={row.count <= 1} onPress={() => update(row.id, { count: row.count - 1 })} />
               <Text style={styles.count} accessibilityLabel={`${row.count} copies`}>

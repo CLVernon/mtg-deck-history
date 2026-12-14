@@ -1,12 +1,5 @@
 import { SymbolView } from 'expo-symbols';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   View as RNView,
@@ -24,6 +17,7 @@ import {
 } from 'react-native';
 
 import { symbolName, type IconName } from './icons';
+import { OverlayLayer, OverlayProvider, useOverlayLayer } from './Overlay';
 import { SYNC_BANNER_CLEARANCE, SyncBanner, useSyncBannerVisible } from './SyncBanner';
 import { Text, useTheme } from './Themed';
 
@@ -67,12 +61,16 @@ export function Screen({
   const gap = bp.compact ? 16 : 20;
   // The sync pill floats over the bottom edge; leave room so the last control stays tappable.
   const paddingBottom = padding + (useSyncBannerVisible() ? SYNC_BANNER_CLEARANCE : 0);
+  const overlay = useOverlayLayer();
   const content = scroll ? (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
       contentContainerStyle={[styles.screenContent, { padding, paddingBottom }]}
       keyboardShouldPersistTaps="handled"
-      contentInsetAdjustmentBehavior="automatic">
+      contentInsetAdjustmentBehavior="automatic"
+      // Only while something floats: anchored overlays follow the content as it scrolls.
+      onScroll={overlay.active ? overlay.bump : undefined}
+      scrollEventThrottle={16}>
       <RNView style={[styles.column, { maxWidth: CONTENT_WIDTH[width], gap }]}>{children}</RNView>
     </ScrollView>
   ) : (
@@ -83,8 +81,11 @@ export function Screen({
       style={{ flex: 1, backgroundColor: theme.background }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}>
-      {content}
-      <SyncBanner />
+      <OverlayProvider api={overlay.api} tick={overlay.tick}>
+        {content}
+        <SyncBanner />
+        <OverlayLayer hostRef={overlay.hostRef} overlays={overlay.overlays} onLayout={overlay.bump} />
+      </OverlayProvider>
     </KeyboardAvoidingView>
   );
 }
@@ -222,23 +223,6 @@ export function Loading() {
   );
 }
 
-/**
- * Lets a floating control inside a Card (such as an autocomplete list) raise
- * the whole Card above its siblings while open. Every view is a stacking
- * context on web and iOS orders siblings by zIndex, so the list could
- * otherwise never show over the next card.
- */
-const CardLiftContext = createContext<((open: boolean) => void) | null>(null);
-
-export function useCardLift(open: boolean) {
-  const lift = useContext(CardLiftContext);
-  useEffect(() => {
-    if (!open || !lift) return;
-    lift(true);
-    return () => lift(false);
-  }, [open, lift]);
-}
-
 export function Card({
   children,
   style,
@@ -253,26 +237,16 @@ export function Card({
   action?: ReactNode;
 }) {
   const theme = useTheme();
-  const [openOverlays, setOpenOverlays] = useState(0);
-  const lift = useCallback((open: boolean) => setOpenOverlays((n) => n + (open ? 1 : -1)), []);
   return (
-    <CardLiftContext.Provider value={lift}>
-      <RNView
-        style={[
-          styles.card,
-          { backgroundColor: theme.card, borderColor: theme.border, boxShadow: theme.shadow },
-          openOverlays > 0 ? styles.cardLifted : null,
-          style,
-        ]}>
-        {title ? (
-          <RNView style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>{title}</Text>
-            {action}
-          </RNView>
-        ) : null}
-        {children}
-      </RNView>
-    </CardLiftContext.Provider>
+    <RNView style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, boxShadow: theme.shadow }, style]}>
+      {title ? (
+        <RNView style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          {action}
+        </RNView>
+      ) : null}
+      {children}
+    </RNView>
   );
 }
 
@@ -539,7 +513,6 @@ export const styles = StyleSheet.create({
   split: { flexDirection: 'row', alignItems: 'flex-start' },
   splitMain: { flex: 1, minWidth: 0 },
   card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 10 },
-  cardLifted: { zIndex: 1000, elevation: 12 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   cardTitle: { fontSize: 15, fontWeight: '600' },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

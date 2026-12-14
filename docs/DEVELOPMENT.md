@@ -74,6 +74,7 @@ lib/analytics.ts           Pure win-rate / grouping / form helpers (unit tested)
 lib/backup.ts              JSON backup export, validation and import (unit tested)
 lib/merge.ts               Row-level merge of two backups (unit tested)
 lib/githubSync.ts          GitHub contents-API client, sync planning and hashing (unit tested)
+components/Overlay.tsx     Screen-level floating layer; autocomplete lists render here, anchored to their field
 lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge + push
 lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
 lib/changes.ts             In-app change events that trigger sync and screen reloads

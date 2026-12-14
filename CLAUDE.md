@@ -75,9 +75,12 @@ assets/logo/    SVG sources for every icon
 - **Deck accents**: `lib/accent.ts` → colour identity when set, otherwise a
   hash of the name. Banner text is always white, so use the `deep` stops
   behind text.
-- **Autocomplete overlays** float (absolute) and rely on `useCardLift` to
-  raise the enclosing Card. Any wrapper View between the input and the Card
-  needs a `zIndex` or later siblings paint over the list.
+- **Floating lists and popovers** never rely on `zIndex`: every View is a
+  stacking context on web and native orders siblings by zIndex, so a list
+  positioned inside a form gets painted over by whatever follows. Render
+  them through the Screen's overlay layer instead (`useAnchoredOverlay` in
+  `components/Overlay.tsx`, as `AutocompleteInput` does), which places the
+  node next to its anchor and re-measures on scroll and layout.
 - **Web specifics**: `web.output` is `single`; `+html.tsx` is not used, the
   template is `public/index.html`. The SQLite database holds exclusive file
   handles, so only one tab/window may have it open; `DatabaseGate` and
