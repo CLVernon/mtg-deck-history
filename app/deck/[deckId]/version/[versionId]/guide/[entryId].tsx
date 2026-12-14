@@ -7,7 +7,7 @@ import { confirmAsync } from '@/lib/confirm';
 import { deleteGuideEntry, getGuideEntry, getVersion, listSuggestions, updateGuideEntry } from '@/lib/repo';
 
 export default function EditGuideEntryScreen() {
-  const { entryId, versionId } = useLocalSearchParams<{ deckId: string; versionId: string; entryId: string }>();
+  const { deckId, entryId, versionId } = useLocalSearchParams<{ deckId: string; versionId: string; entryId: string }>();
   const eid = Number(entryId);
   const vid = Number(versionId);
   const db = useSQLiteContext();
@@ -33,6 +33,12 @@ export default function EditGuideEntryScreen() {
           await updateGuideEntry(db, eid, input);
           router.back();
         }}
+        onDuplicate={() =>
+          router.replace({
+            pathname: '/deck/[deckId]/version/[versionId]/guide/new',
+            params: { deckId, versionId: vid, copyFrom: eid },
+          })
+        }
         onDelete={async () => {
           if (!(await confirmAsync(`Delete plan for ${data.entry?.opponent_deck}?`, 'This cannot be undone.', 'Delete'))) return;
           await deleteGuideEntry(db, eid);

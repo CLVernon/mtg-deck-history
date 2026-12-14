@@ -135,6 +135,18 @@ export default function VersionScreen() {
               key={g.id}
               title={g.opponent_deck}
               subtitle={[g.cards_in, g.cards_out].filter((s) => s.trim() !== '').join('\n') || g.notes || 'No cards listed'}
+              right={
+                <IconButton
+                  icon="copy"
+                  label={`Duplicate plan for ${g.opponent_deck}`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/deck/[deckId]/version/[versionId]/guide/new',
+                      params: { deckId: id, versionId: vid, copyFrom: g.id },
+                    })
+                  }
+                />
+              }
               onPress={() =>
                 router.push({
                   pathname: '/deck/[deckId]/version/[versionId]/guide/[entryId]',

@@ -28,6 +28,7 @@ export function CardListEditor({
   localNames = [],
   placeholder = 'Card name',
   hint,
+  total,
 }: {
   label: string;
   value: string;
@@ -37,6 +38,8 @@ export function CardListEditor({
   localNames?: string[];
   placeholder?: string;
   hint?: string;
+  /** Shown after the label, e.g. "3 cards". */
+  total?: string;
 }) {
   const theme = useTheme();
   const [rows, setRows] = useState<Row[]>(() => [
@@ -62,9 +65,16 @@ export function CardListEditor({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label} muted>
-        {label}
-      </Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.label} muted>
+          {label}
+        </Text>
+        {total ? (
+          <Text style={styles.total} muted>
+            {total}
+          </Text>
+        ) : null}
+      </View>
       {rows.map((row, i) => {
         const last = i === rows.length - 1;
         return (
@@ -142,6 +152,8 @@ function StepButton({ label, text, disabled, onPress }: { label: string; text: s
 const styles = StyleSheet.create({
   container: { gap: 8 },
   label: { fontSize: 13, fontWeight: '500' },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  total: { fontSize: 13, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, height: 44 },
   step: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },

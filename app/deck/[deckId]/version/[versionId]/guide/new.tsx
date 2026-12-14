@@ -4,19 +4,25 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { GuideEntryForm } from '@/components/forms/GuideEntryForm';
 import { Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
-import { createGuideEntry, getVersion, listSuggestions } from '@/lib/repo';
+import { createGuideEntry, getGuideEntry, getVersion, listSuggestions } from '@/lib/repo';
 
 export default function NewGuideEntryScreen() {
-  const { versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
+  const { versionId, copyFrom } = useLocalSearchParams<{ deckId: string; versionId: string; copyFrom?: string }>();
   const vid = Number(versionId);
+  // Another plan's cards and notes as the starting point; the opponent deck is left for the user.
+  const sourceId = copyFrom ? Number(copyFrom) : null;
   const db = useSQLiteContext();
   const router = useRouter();
   const { data } = useFocusedQuery(
     async (db) => {
-      const [suggestions, version] = await Promise.all([listSuggestions(db, 'opponent_deck'), getVersion(db, vid)]);
-      return { suggestions, version };
+      const [suggestions, version, source] = await Promise.all([
+        listSuggestions(db, 'opponent_deck'),
+        getVersion(db, vid),
+        sourceId ? getGuideEntry(db, sourceId) : Promise.resolve(null),
+      ]);
+      return { suggestions, version, source };
     },
-    [vid]
+    [vid, sourceId]
   );
 
   if (!data) return <Loading />;
@@ -24,6 +30,7 @@ export default function NewGuideEntryScreen() {
   return (
     <Screen width="narrow">
       <GuideEntryForm
+        initial={data.source ? { opponent_deck: '', cards_in: data.source.cards_in, cards_out: data.source.cards_out, notes: data.source.notes } : undefined}
         submitLabel="Save plan"
         opponentDeckSuggestions={data.suggestions}
         decklist={data.version?.decklist ?? ''}

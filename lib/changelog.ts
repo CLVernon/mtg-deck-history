@@ -26,6 +26,8 @@ export const RELEASES: readonly Release[] = [
       'A sync that would delete most of what is in your account is refused and sync pauses: a device with stale copies of your decks, or decks deleted by mistake, can no longer wipe every other device. Account & sync offers to keep the account’s data or to go ahead.',
       'Deletions made on a device before it joins an account stay on that device instead of being applied to the account.',
       'The server keeps the contents of deleted rows, so a wipe that does get through can be undone.',
+      'Sideboard plans show how many cards come in and go out, with a warning when the two differ.',
+      'A sideboard plan can be duplicated for another matchup, from the guide list or while editing it.',
     ],
   },
   {

@@ -109,9 +109,15 @@ cards out and notes. Open a version and tap **Add matchup**. Cards are added
 one row at a time: set the count with the − and + buttons and type the name.
 If the version has a decklist, its own cards are suggested first (sideboard
 cards for **Bring in**, main-deck cards for **Take out**), then any Magic
-card by name from Scryfall. The guide shows up by itself when you log a
-match against that deck, and the opponent-deck pages list every plan you
-have written against that archetype.
+card by name from Scryfall. Each list shows how many cards it holds, and a
+line under them sums the plan up ("3 in, 3 out"); it turns amber when the
+counts differ, since the deck would change size. Plans against similar
+decks are often alike, so a plan can be duplicated: the copy button on a
+plan in the version's guide, or **Duplicate for another matchup** when
+editing one, opens a new plan with the same cards and notes and the
+opponent deck left for you to name. The guide shows up by itself when you
+log a match against that deck, and the opponent-deck pages list every plan
+you have written against that archetype.
 
 ## Logging a match
 

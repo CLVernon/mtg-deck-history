@@ -32,6 +32,25 @@ export function formatCardLines(lines: CardLine[], sign: '+' | '-' | ''): string
     .join('\n');
 }
 
+/** How many cards a list holds, counts included ("+2 Wear // Tear" and "+1 Blood Moon" make 3). */
+export function countCards(text: string): number {
+  return parseCardLines(text).reduce((sum, l) => sum + l.count, 0);
+}
+
+/**
+ * One line summing up a sideboard plan: "3 in, 3 out", or with a warning
+ * when the counts differ, since the deck then changes size.
+ */
+export function describeSwap(cardsIn: string, cardsOut: string): { text: string; balanced: boolean } {
+  const inCount = countCards(cardsIn);
+  const outCount = countCards(cardsOut);
+  const base = `${inCount} in, ${outCount} out`;
+  if (inCount === outCount) return { text: base, balanced: true };
+  const diff = Math.abs(inCount - outCount);
+  const cards = diff === 1 ? 'card' : 'cards';
+  return { text: `${base}: ${diff} more ${cards} ${inCount > outCount ? 'in than out' : 'out than in'}`, balanced: false };
+}
+
 /** Splits a stored sideboarding text into what came in (unsigned or "+") and what went out ("-"). */
 export function splitSideboarded(text: string): { cards_in: string; cards_out: string } {
   const inLines: CardLine[] = [];
