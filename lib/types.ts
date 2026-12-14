@@ -81,8 +81,6 @@ export type Match = Synced & {
   game_losses: number;
   game_draws: number;
   play_draw: PlayDraw;
-  /** 1 when played on Magic Online, 0 for paper. */
-  mtgo: 0 | 1;
   /** General notes about the match; per-game notes live in game1_notes..game3_notes. */
   notes: string;
   game1_notes: string;
@@ -115,7 +113,6 @@ export type MatchInput = Pick<
   | 'game_losses'
   | 'game_draws'
   | 'play_draw'
-  | 'mtgo'
   | 'notes'
   | 'game1_notes'
   | 'game2_notes'

@@ -141,7 +141,8 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync('PRAGMA user_version = 7');
   }
   if (current < 8) {
-    // Whether the match was played on Magic Online (1) or in paper (0).
+    // An "played on Magic Online" flag that was withdrawn the same day; the column stays (migrations are
+    // forward-only) but nothing reads or writes it.
     await db.execAsync('ALTER TABLE matches ADD COLUMN mtgo INTEGER NOT NULL DEFAULT 0');
     await db.execAsync('PRAGMA user_version = 8');
   }

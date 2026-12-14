@@ -7,7 +7,7 @@ import type { MatchWithContext, SideboardGuideEntryWithContext } from '../lib/ty
 const base: MatchWithContext = {
   id: 1, uid: 'm', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
   deck_id: 1, version_id: 10, opponent_name: 'Alice', event: '', opponent_deck: 'Amulet Titan',
-  game_wins: 2, game_losses: 0, game_draws: 0, play_draw: '', mtgo: 0, notes: '', game1_notes: '', game2_notes: '', game3_notes: '', sideboarded: '', played_at: '2026-12-01',
+  game_wins: 2, game_losses: 0, game_draws: 0, play_draw: '', notes: '', game1_notes: '', game2_notes: '', game3_notes: '', sideboarded: '', played_at: '2026-12-01',
   deck_name: 'Boros', version_number: 1, minor_number: 0, version_label: '',
 };
 const m = (over: Partial<MatchWithContext>): MatchWithContext => ({ ...base, ...over });
@@ -81,12 +81,12 @@ describe('similar guides', () => {
 describe('matchup notes', () => {
   it('keeps only matches with notes and labels each game', () => {
     const notes = matchupNotes([
-      { ...base, id: 3, played_at: '2026-12-03', game1_notes: 'Mulled to 6.', notes: 'Keep Blood Moon in.', event: 'FNM', play_draw: 'draw', mtgo: 1, version_number: 1, minor_number: 1 },
+      { ...base, id: 3, played_at: '2026-12-03', game1_notes: 'Mulled to 6.', notes: 'Keep Blood Moon in.', event: 'FNM', play_draw: 'draw', version_number: 1, minor_number: 1 },
       { ...base, id: 2, played_at: '2026-12-02' },
       { ...base, id: 1, played_at: '2026-12-01', game_wins: 0, game_losses: 2, game3_notes: 'n/a', notes: '' },
     ]);
     assert.deepEqual(notes.map((n) => n.matchId), [3, 1]);
-    assert.equal(notes[0].heading, 'W 2-0 · v1.1 · FNM · vs Alice · on the draw · MTGO');
+    assert.equal(notes[0].heading, 'W 2-0 · v1.1 · FNM · vs Alice · on the draw');
     assert.deepEqual(notes[0].lines, ['Game 1: Mulled to 6.', 'Keep Blood Moon in.']);
     assert.equal(notes[1].heading, 'L 0-2 · v1 · vs Alice');
     assert.deepEqual(notes[1].lines, ['Game 3: n/a']);

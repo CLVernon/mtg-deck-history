@@ -129,10 +129,8 @@ play:
   consistent and your stats stay together.
 - Typing an opponent's name shows the decks they have played against you
   before, with your record against each, as one-tap chips.
-- **Played on Magic Online** marks an online match; it starts ticked when
-  the last match you logged today was online, and the match shows an MTGO
-  tag in lists. With it ticked and an opponent named, a link opens their
-  MTGO results on MTGGoldfish, so you can see what they have been playing
+- With an opponent named, **Look up … on MTGGoldfish** opens their player
+  page there, which lists the MTGO decks they have put up results with
   (there is no public API for this, so it opens in the browser).
 - Once the opponent deck is in, the form shows your **sideboard guide** for
   this version and matchup, and how you **sideboarded against that deck

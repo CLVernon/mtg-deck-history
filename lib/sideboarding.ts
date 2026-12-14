@@ -48,7 +48,7 @@ export type PastPlan = {
 export type MatchupNote = {
   matchId: number;
   playedAt: string;
-  /** "W 2-1 · v1.1 · FNM · on the play" */
+  /** "W 2-1 · v1.1 · FNM · vs Alice · on the play" */
   heading: string;
   /** "Game 1: …" lines and the match notes, in order, blanks skipped. */
   lines: string[];
@@ -72,7 +72,6 @@ export function matchupNotes(matches: MatchWithContext[]): MatchupNote[] {
       m.event.trim() || '',
       m.opponent_name.trim() ? `vs ${m.opponent_name.trim()}` : '',
       m.play_draw === 'play' ? 'on the play' : m.play_draw === 'draw' ? 'on the draw' : '',
-      m.mtgo ? 'MTGO' : '',
     ]
       .filter((p) => p !== '')
       .join(' · ');

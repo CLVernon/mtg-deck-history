@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
 import { CardListEditor } from '@/components/CardListEditor';
@@ -33,7 +33,6 @@ export function MatchForm({
   versions,
   initial,
   defaultEvent = '',
-  defaultMtgo = false,
   excludeMatchId = 0,
   suggestions,
   onSubmit,
@@ -45,8 +44,6 @@ export function MatchForm({
   initial?: MatchInput;
   /** For a new match: the event to start with (the one used earlier today). */
   defaultEvent?: string;
-  /** For a new match: whether it starts ticked as played on Magic Online (like the last match today). */
-  defaultMtgo?: boolean;
   /** When editing: the match itself, so it is not offered as a previous plan. */
   excludeMatchId?: number;
   suggestions: MatchSuggestions;
@@ -59,7 +56,6 @@ export function MatchForm({
   const [versionId, setVersionId] = useState<number>(initial?.version_id ?? versions[0]?.id ?? 0);
   const [playedAt, setPlayedAt] = useState(initial?.played_at ?? todayISODate());
   const [event, setEvent] = useState(initial?.event ?? defaultEvent);
-  const [mtgo, setMtgo] = useState(initial ? initial.mtgo === 1 : defaultMtgo);
   const [opponentName, setOpponentName] = useState(initial?.opponent_name ?? '');
   const [opponentDeck, setOpponentDeck] = useState(initial?.opponent_deck ?? '');
   const [wins, setWins] = useState(initial?.game_wins ?? 0);
@@ -160,7 +156,6 @@ export function MatchForm({
         game_losses: losses,
         game_draws: draws,
         play_draw: playDraw,
-        mtgo: mtgo ? 1 : 0,
         sideboarded: joinSideboarded(plan.cards_in, plan.cards_out),
         notes,
         game1_notes: gameNotes[0],
@@ -210,10 +205,6 @@ export function MatchForm({
               placeholder="FNM, RCQ, Modern Challenge…"
               autoCapitalize="words"
             />
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Played on Magic Online</Text>
-              <Switch value={mtgo} onValueChange={setMtgo} trackColor={{ true: theme.tint }} accessibilityLabel="Played on Magic Online" />
-            </View>
             <AutocompleteInput
               label="Opponent"
               value={opponentName}
@@ -250,9 +241,9 @@ export function MatchForm({
                 </Text>
               </View>
             ) : null}
-            {mtgo && opponentName.trim() !== '' ? (
+            {opponentName.trim() !== '' ? (
               <Button
-                title={`${opponentName.trim()}’s MTGO results on MTGGoldfish`}
+                title={`Look up ${opponentName.trim()} on MTGGoldfish`}
                 variant="ghost"
                 icon="openLink"
                 onPress={() => void Linking.openURL(mtgoPlayerUrl(opponentName))}
@@ -441,8 +432,6 @@ const styles = StyleSheet.create({
   pastPlanMeta: { fontSize: 12 },
   gameNotes: { minHeight: 64 },
   history: { gap: 6 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 2 },
-  switchLabel: { fontSize: 15, fontWeight: '500' },
   notebook: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 10, gap: 8 },
   notebookHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   notebookTitle: { fontSize: 14, fontWeight: '600' },

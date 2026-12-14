@@ -23,7 +23,6 @@ export const valid = (): Backup => ({
       game_losses: 1,
       game_draws: 0,
       play_draw: 'play',
-      mtgo: 0,
       notes: '',
       game1_notes: 'Mulled to 6, won on the play.',
       game2_notes: '',
