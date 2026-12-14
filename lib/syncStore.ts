@@ -52,10 +52,16 @@ export async function saveCloudMeta(meta: CloudSyncMeta): Promise<void> {
   await settingsStore.set(KEY_CLOUD_META, JSON.stringify(meta));
 }
 
-/** After a backup import or on request: the next cloud sync pushes every row, not just recent ones. */
+/** After a backup import: the next cloud sync pushes every row, not just recent ones. */
 export async function markCloudResync(): Promise<void> {
   const meta = await loadCloudMeta();
   await saveCloudMeta({ ...meta, fullPush: true });
+}
+
+/** On request: the next cloud sync pushes every row and pulls the whole account again, merging both. */
+export async function markCloudFullResync(): Promise<void> {
+  const meta = await loadCloudMeta();
+  await saveCloudMeta({ ...meta, cursor: 0, fullPush: true });
 }
 
 /** When this device last completed a sync; survives restarts. */

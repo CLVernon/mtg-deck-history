@@ -203,9 +203,11 @@ rather than one side wiping out the other: new items from both sides are
 kept, an item edited on both keeps the most recent edit, and deletions carry
 across. A small pill along the bottom of the screen tells you when a sync is
 running, waiting for a connection, or has failed and will be retried; tap it
-to open the sync screen. If something ever goes wrong, the sync screen can
-re-send everything from a device or replace either side with the other
-outright.
+to open the sync screen. If a deck looks incomplete on one device (no
+colours, no key card) but right on another, open **Account & sync** there
+and tap **Sync everything again**: the device fetches the whole account
+and the merge keeps the fuller copy of anything that differs. The same
+screen can also replace either side with the other outright.
 
 ## Backups
 

@@ -13,7 +13,7 @@ import { confirmAsync } from '@/lib/confirm';
 import { PasskeyCancelled } from '@/lib/passkey';
 import { pokeSyncController, requestSyncNow, useSyncStatus } from '@/lib/syncManager';
 import { describeOutcome, formatWhen } from '@/lib/syncStatus';
-import { clearCloudSyncConfig, loadCloudMeta, loadCloudSyncConfig, loadInstallId, markCloudResync, saveCloudMeta, saveCloudSyncConfig } from '@/lib/syncStore';
+import { clearCloudSyncConfig, loadCloudMeta, loadCloudSyncConfig, loadInstallId, markCloudFullResync, saveCloudMeta, saveCloudSyncConfig } from '@/lib/syncStore';
 
 /**
  * The user's account on the shared sync server: sign in or create an
@@ -125,9 +125,9 @@ export default function AccountScreen() {
 
   const resendAll = () =>
     run(async () => {
-      await markCloudResync();
+      await markCloudFullResync();
       const outcome = await requestSyncNow();
-      return outcome ? `Sent every row. ${describeOutcome(outcome)}` : null;
+      return outcome ? `Synced everything again. ${describeOutcome(outcome)}` : null;
     });
 
   const replaceRemote = () =>
@@ -304,9 +304,11 @@ export default function AccountScreen() {
       <SectionTitle>If something goes wrong</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
-          Re-sending is safe and keeps merging. The two replace buttons skip the merge and copy one side over the other.
+          If a deck looks incomplete here but right on another device, sync everything again: this device sends every
+          row and fetches the whole account, and the merge keeps the fuller copy of anything that differs. That is
+          safe. The two replace buttons skip the merge and copy one side over the other.
         </Text>
-        <Button title="Re-send everything from this device" variant="secondary" onPress={resendAll} disabled={busy} />
+        <Button title="Sync everything again" variant="secondary" onPress={resendAll} disabled={busy} />
         <Button title="Replace the account with this device" variant="secondary" onPress={replaceRemote} disabled={busy} />
         <Button title="Replace this device with the account" variant="secondary" onPress={replaceLocal} disabled={busy} />
       </Card>

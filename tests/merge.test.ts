@@ -103,3 +103,37 @@ describe('mergeBackups', () => {
     assert.equal(again.localChanged, true);
   });
 });
+
+describe('mergeBackups tie-break on content', () => {
+  const full = { ...valid().decks[0], uid: 'd1', colors: 'UB', key_card: 'Urza, Lord High Artificer', key_card_image: 'https://img/urza.jpg', updated_at: '2026-12-14T10:17:10.910Z' };
+  const stripped = { ...full, colors: '', key_card: '', key_card_image: '' };
+  const withDecks = (b: Backup, decks: Backup['decks']): Backup => ({ ...b, decks, deck_versions: [], matches: [], sideboard_guide_entries: [] });
+
+  it('keeps the fuller copy when timestamps tie and re-stamps it so it propagates', () => {
+    const r = mergeBackups(withDecks(valid(), [stripped]), withDecks(valid(), [full]), NOW);
+    assert.equal(r.merged.decks[0].key_card, full.key_card);
+    assert.equal(r.merged.decks[0].colors, 'UB');
+    assert.equal(r.merged.decks[0].updated_at, NOW);
+    assert.equal(r.updated, 1);
+    assert.equal(r.localChanged, true);
+    assert.equal(r.remoteChanged, true);
+  });
+
+  it('keeps the local fuller copy too, and the other side then takes it as the newer row', () => {
+    const r = mergeBackups(withDecks(valid(), [full]), withDecks(valid(), [stripped]), NOW);
+    assert.equal(r.merged.decks[0].key_card, full.key_card);
+    assert.equal(r.merged.decks[0].updated_at, NOW);
+    assert.equal(r.updated, 0);
+    assert.equal(r.remoteChanged, true);
+    const again = mergeBackups(withDecks(valid(), [stripped]), r.merged, '2026-12-21T00:00:00.000Z');
+    assert.equal(again.merged.decks[0].key_card, full.key_card);
+    assert.equal(again.merged.decks[0].updated_at, NOW);
+  });
+
+  it('leaves identical copies alone', () => {
+    const r = mergeBackups(withDecks(valid(), [full]), withDecks(valid(), [{ ...full }]), NOW);
+    assert.equal(r.merged.decks[0].updated_at, full.updated_at);
+    assert.equal(r.localChanged, false);
+    assert.equal(r.remoteChanged, false);
+  });
+});

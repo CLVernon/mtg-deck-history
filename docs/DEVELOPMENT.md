@@ -25,8 +25,9 @@ sync was removed in December 2026; its settings keys are cleared on launch.
   the device sends rows stamped after its last push and receives rows with
   `seq` above its cursor written by other devices, then merges them with
   the rules below. The server applies pushes with last-writer-wins on
-  `updated_at`, tombstones winning ties. After a backup import, or on
-  request, the next sync pushes every row.
+  `updated_at`, tombstones winning ties. After a backup import the next
+  sync pushes every row; "Sync everything again" also resets the cursor so
+  the whole account is pulled and merged.
 
   Free-tier budget: a sync that finds nothing new costs one Worker request
   and one index probe; a change costs one row write per row. The client
@@ -72,9 +73,12 @@ the result back locally:
 
 The server applies each pushed row with the same rule (newest `updated_at`
 wins, a tombstone wins a tie), so two devices pushing at once never
-overwrite each other. If something still goes wrong, the account screen can
-re-send everything from a device or replace either side with the other
-outright.
+overwrite each other. Two copies with the same `updated_at` but different
+content (a row imported by an app version that did not know some of its
+fields yet) merge to the fuller copy, re-stamped with the merge time so the
+other devices and the server adopt it. If something still goes wrong, the
+account screen can sync everything again (full push and full pull, merged)
+or replace either side with the other outright.
 
 ## Layout
 
