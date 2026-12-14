@@ -45,13 +45,24 @@ export async function autocompleteCards(query: string, signal?: AbortSignal): Pr
   }
 }
 
-export async function lookupCard(name: string, signal?: AbortSignal): Promise<CardInfo | null> {
+/**
+ * Finds a card by (fuzzy) name. Unknown names resolve to null; a request
+ * that never got an answer (offline, Scryfall down) throws, so a caller
+ * that remembers misses can tell the two apart.
+ */
+export async function fetchCard(name: string, signal?: AbortSignal): Promise<CardInfo | null> {
   const q = name.trim();
   if (q === '') return null;
+  const res = await fetch(`${API}/cards/named?fuzzy=${encodeURIComponent(q)}`, { signal, headers: { Accept: 'application/json' } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Scryfall answered ${res.status}`);
+  return parseCard(await res.json());
+}
+
+/** `fetchCard` that fails soft: null whenever nothing usable came back. */
+export async function lookupCard(name: string, signal?: AbortSignal): Promise<CardInfo | null> {
   try {
-    const res = await fetch(`${API}/cards/named?fuzzy=${encodeURIComponent(q)}`, { signal, headers: { Accept: 'application/json' } });
-    if (!res.ok) return null;
-    return parseCard(await res.json());
+    return await fetchCard(name, signal);
   } catch {
     return null;
   }

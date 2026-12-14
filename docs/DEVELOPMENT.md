@@ -106,6 +106,7 @@ app/                       Expo Router screens (file = route)
 components/                UI primitives, forms, stats widgets, side rail, deck card and hero
 hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
 hooks/useBreakpoint.ts     Current window size class (compact / medium / wide)
+hooks/useKeyCardArt.ts     Runs the key-card art backfill for a screen's decks and reloads it when art was saved
 lib/layout.ts              Breakpoints and grid column maths (unit tested)
 lib/accent.ts              Per-deck accent colour from the deck name (unit tested)
 lib/db.ts                  SQLite schema and migrations
@@ -124,6 +125,7 @@ lib/changes.ts             In-app change events that trigger sync and screen rel
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
 lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
+lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
 lib/matchFilter.ts         Match search and filter rules (unit tested)
@@ -192,7 +194,7 @@ and, once signed in, in the sync server's database.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, cloud sync, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
+npm test            # node --test on lib/ (analytics, backup, cloud sync, key-card art, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
 npm run check       # all three
 ```
 

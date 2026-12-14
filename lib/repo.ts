@@ -111,6 +111,12 @@ export async function updateDeck(db: SQLiteDatabase, id: number, input: DeckInpu
   emitChange('local');
 }
 
+/** Records the art looked up for a deck's key card (see lib/keyCardArt.ts). */
+export async function setDeckArt(db: SQLiteDatabase, id: number, image: string): Promise<void> {
+  await db.runAsync('UPDATE decks SET key_card_image = ?, updated_at = ? WHERE id = ?', clean(image), nowIso(), id);
+  emitChange('local');
+}
+
 export async function deleteDeck(db: SQLiteDatabase, id: number): Promise<void> {
   await db.withTransactionAsync(async () => {
     await tombstone(db, 'match', await uidsWhere(db, 'SELECT uid FROM matches WHERE deck_id = ?', id));

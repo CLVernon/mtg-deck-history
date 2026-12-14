@@ -8,6 +8,7 @@ import { RecentForm, RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, EmptyState, IconButton, ListItem, Loading, Pager, Screen, SectionTitle, Split, Tag } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { useKeyCardArt } from '@/hooks/useKeyCardArt';
 import { summarize } from '@/lib/analytics';
 import { pageSlice } from '@/lib/paging';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
@@ -20,13 +21,15 @@ export default function DeckScreen() {
   const id = Number(deckId);
   const router = useRouter();
   const theme = useTheme();
-  const { data, loading } = useFocusedQuery(
+  const { data, loading, reload } = useFocusedQuery(
     async (db) => {
       const [deck, versions, matches] = await Promise.all([getDeck(db, id), listVersions(db, id), listMatchesForDeck(db, id)]);
       return { deck, versions, matches };
     },
     [id]
   );
+  const heroDecks = useMemo(() => (data?.deck ? [data.deck] : null), [data]);
+  useKeyCardArt(heroDecks, reload);
   const [page, setPage] = useState(0);
   const record = useMemo(() => summarize(data?.matches ?? []), [data]);
   const latestId = data?.versions[0]?.id;

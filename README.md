@@ -76,6 +76,9 @@ When creating or editing a deck:
 - **Key card**: start typing a card name and pick it from the list (names
   come from Scryfall). The card's art becomes the deck's picture, and if you
   have not chosen colours yet, the card's colour identity fills them in.
+  A deck that has a key card but no picture yet (for example one that
+  arrived from an older backup) fetches its art the next time the Decks
+  list or the deck's page opens with a connection.
 
 A deck's page opens with a banner in the deck's colours showing the current
 version's record, then tiles for the current version and for all versions,
@@ -227,6 +230,13 @@ needs a connection.
   window per browser. If you open a second one, the older one steps aside
   and offers a button to take over. On Android, the installed app and a
   Chrome tab share the same storage, so the same rule applies.
+- **On iPhone, the home-screen app has its own data**, separate from the
+  Safari tab you installed it from. Sign in (or enter the link code) inside
+  the installed app, not only in Safari, and it fills up from your account.
+- **Deck pictures are missing.** Card art loads from Scryfall each time, so
+  it needs a connection and a browser that is not blocking
+  `cards.scryfall.io`. A deck that has a key card but no picture is looked
+  up again automatically when the Decks list opens.
 - **The icon or look is out of date on your phone.** The installed app
   updates itself the next time it is opened with a connection. For a new
   home-screen icon, remove the shortcut and add it again.

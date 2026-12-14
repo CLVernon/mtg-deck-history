@@ -4,12 +4,14 @@ import { useMemo } from 'react';
 import { DeckCard } from '@/components/DeckCard';
 import { Button, EmptyState, Grid, IconButton, Loading, PageHeader, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { useKeyCardArt } from '@/hooks/useKeyCardArt';
 import { formatRate } from '@/lib/analytics';
 import { listDecks } from '@/lib/repo';
 
 export default function DecksScreen() {
   const router = useRouter();
-  const { data: decks, loading } = useFocusedQuery((db) => listDecks(db));
+  const { data: decks, loading, reload } = useFocusedQuery((db) => listDecks(db));
+  useKeyCardArt(decks, reload);
   const subtitle = useMemo(() => {
     if (!decks || decks.length === 0) return undefined;
     const wins = decks.reduce((n, d) => n + d.latest_match_wins, 0);
