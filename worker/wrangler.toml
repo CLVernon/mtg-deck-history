@@ -1,8 +1,16 @@
-# Cloudflare Worker + D1 database that the app syncs with (see README "Using it on several devices").
+# The app's sync server: one Worker + D1 database shared by every user
+# (see docs/DEVELOPMENT.md "Sync providers").
 name = "mtg-deck-history-sync"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+[vars]
+# Where the app is served from. Passkeys are bound to these hostnames, so
+# sign-in only works from these addresses. localhost entries are for `npx
+# expo start` (8081) and a served web export (8787).
+ORIGINS = "https://clvernon.github.io,http://localhost:8081,http://localhost:8787"
+APP_NAME = "Deck History"
 
 [observability]
 enabled = true

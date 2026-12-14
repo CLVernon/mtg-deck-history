@@ -92,7 +92,7 @@ function RootLayoutNav() {
         <Stack.Screen name="backup" options={{ title: 'Backup & transfer' }} />
         <Stack.Screen name="sync" options={{ title: 'Sync' }} />
         <Stack.Screen name="github-sync" options={{ title: 'GitHub sync' }} />
-        <Stack.Screen name="cloud-sync" options={{ title: 'Cloudflare sync' }} />
+        <Stack.Screen name="account" options={{ title: 'Account' }} />
         <Stack.Screen name="deck/[deckId]/index" options={{ title: 'Deck' }} />
         <Stack.Screen name="deck/[deckId]/edit" options={{ title: 'Edit deck', presentation: 'modal' }} />
         <Stack.Screen name="deck/[deckId]/analytics" options={{ title: 'Analytics' }} />

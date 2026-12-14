@@ -1,0 +1,402 @@
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
+import { StyleSheet, Switch, View } from 'react-native';
+
+import { Text, useTheme } from '@/components/Themed';
+import { Button, Card, Field, ListItem, Loading, Screen, SectionTitle } from '@/components/ui';
+import { useFocusedQuery } from '@/hooks/useFocusedQuery';
+import { addPasskey, createAccount, passkeysSupported, signIn } from '@/lib/account';
+import { exportBackup, importBackup, summarizeBackup } from '@/lib/backup';
+import { emitChange } from '@/lib/changes';
+import { backupToRows, CloudClient, rowsToBackup, type CloudPasskey } from '@/lib/cloudSync';
+import { confirmAsync } from '@/lib/confirm';
+import { PasskeyCancelled } from '@/lib/passkey';
+import { pokeSyncController, requestSyncNow, useSyncStatus } from '@/lib/syncManager';
+import { describeOutcome, formatWhen } from '@/lib/syncStatus';
+import { clearCloudSyncConfig, loadCloudMeta, loadCloudSyncConfig, loadInstallId, loadSyncConfig, markCloudResync, saveCloudMeta, saveCloudSyncConfig } from '@/lib/syncStore';
+
+/**
+ * The user's account on the shared sync server: sign in or create an
+ * account with a passkey, manage passkeys, and control syncing.
+ */
+export default function AccountScreen() {
+  const db = useSQLiteContext();
+  const theme = useTheme();
+  const router = useRouter();
+  const sync = useSyncStatus();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { data, reload } = useFocusedQuery(async () => {
+    const [config, meta, github] = await Promise.all([loadCloudSyncConfig(), loadCloudMeta(), loadSyncConfig()]);
+    let passkeys: CloudPasskey[] | null = null;
+    let accountError: string | null = null;
+    if (config) {
+      try {
+        passkeys = (await new CloudClient(config).me()).passkeys;
+      } catch (e) {
+        accountError = e instanceof Error ? e.message : String(e);
+      }
+    }
+    return { config, meta, githubConnected: github !== null, passkeys, accountError };
+  });
+
+  const run = async (work: () => Promise<string | null>) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await work();
+      if (result) setMessage(result);
+      await reload();
+    } catch (e) {
+      if (!(e instanceof PasskeyCancelled)) setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!data) return <Loading />;
+  const { config, meta } = data;
+
+  const confirmSwitch = async () => {
+    if (!data.githubConnected) return true;
+    return confirmAsync(
+      'Switch from GitHub sync?',
+      'Only one sync method can be on at a time. GitHub sync is turned off on this device; nothing on GitHub is deleted.',
+      'Switch'
+    );
+  };
+
+  if (!config) {
+    return (
+      <Screen width="narrow">
+        <SignedOut
+          busy={busy}
+          error={error}
+          message={message}
+          onCreate={(name) =>
+            run(async () => {
+              if (!(await confirmSwitch())) return null;
+              const created = await createAccount(name);
+              pokeSyncController();
+              return `Welcome, ${created.user.name}. This device’s data is being sent to your account.`;
+            })
+          }
+          onSignIn={() =>
+            run(async () => {
+              if (!(await confirmSwitch())) return null;
+              const signedIn = await signIn();
+              const me = await new CloudClient(signedIn).me();
+              pokeSyncController();
+              return me.rows > 0
+                ? `Signed in as ${signedIn.user.name}. Your account holds ${me.rows} rows; merging them with this device now.`
+                : `Signed in as ${signedIn.user.name}. This device’s data is being sent to your account.`;
+            })
+          }
+          onOther={() => router.replace('/sync')}
+        />
+      </Screen>
+    );
+  }
+
+  const syncNow = () =>
+    run(async () => {
+      const outcome = await requestSyncNow();
+      return outcome ? describeOutcome(outcome) : null;
+    });
+
+  const setAutoSync = (value: boolean) =>
+    run(async () => {
+      await saveCloudSyncConfig({ ...config, autoSync: value });
+      if (value) pokeSyncController();
+      return null;
+    });
+
+  const addThisDevice = () =>
+    run(async () => {
+      const passkey = await addPasskey(config);
+      return `Added the passkey “${passkey.label || 'Passkey'}”.`;
+    });
+
+  const removePasskey = (passkey: CloudPasskey) =>
+    run(async () => {
+      const ok = await confirmAsync('Remove this passkey?', `“${passkey.label || 'Passkey'}” can no longer sign in to the account.`, 'Remove');
+      if (!ok) return null;
+      await new CloudClient(config).removePasskey(passkey.id);
+      return 'Passkey removed.';
+    });
+
+  const resendAll = () =>
+    run(async () => {
+      await markCloudResync();
+      const outcome = await requestSyncNow();
+      return outcome ? `Sent every row. ${describeOutcome(outcome)}` : null;
+    });
+
+  const replaceRemote = () =>
+    run(async () => {
+      const ok = await confirmAsync(
+        'Replace the account’s data?',
+        'Everything in your account is replaced with this device’s data, ignoring anything there that this device has not merged. Other devices pick up the result on their next sync.',
+        'Replace'
+      );
+      if (!ok) return null;
+      const [local, installId] = await Promise.all([exportBackup(db), loadInstallId()]);
+      const now = new Date().toISOString();
+      const result = await new CloudClient(config).replace(installId, backupToRows(local));
+      await saveCloudMeta({ cursor: result.seq, pushedUpTo: now, fullPush: false, lastSyncedAt: now });
+      const summary = summarizeBackup(local);
+      return `Replaced the account’s data with ${summary.matches} matches from this device.`;
+    });
+
+  const replaceLocal = () =>
+    run(async () => {
+      const snapshot = await new CloudClient(config).snapshot();
+      const backup = rowsToBackup(snapshot.rows);
+      const summary = summarizeBackup(backup);
+      const ok = await confirmAsync(
+        'Replace this device’s data?',
+        `Everything on this device is replaced by your account’s data: ${summary.decks} decks, ${summary.matches} matches. Changes made here that were never synced are lost.`,
+        'Replace'
+      );
+      if (!ok) return null;
+      await importBackup(db, backup);
+      emitChange('replaced');
+      const now = new Date().toISOString();
+      await saveCloudMeta({ cursor: snapshot.seq, pushedUpTo: now, fullPush: false, lastSyncedAt: now });
+      return 'Replaced this device’s data with your account’s.';
+    });
+
+  const signOut = () =>
+    run(async () => {
+      const ok = await confirmAsync('Sign out?', 'This device stops syncing and keeps its data. Nothing in your account is deleted.', 'Sign out');
+      if (!ok) return null;
+      await clearCloudSyncConfig();
+      return 'Signed out.';
+    });
+
+  const deleteAccount = () =>
+    run(async () => {
+      const ok = await confirmAsync(
+        'Delete your account?',
+        'Your account, its passkeys and every row stored on the server are deleted. The data on this device stays. Other devices keep their copies but stop syncing.',
+        'Delete account'
+      );
+      if (!ok) return null;
+      await new CloudClient(config).deleteAccount();
+      await clearCloudSyncConfig();
+      return 'Account deleted.';
+    });
+
+  const signedOut = sync.state === 'error' && /sign in again|no longer exists/i.test(sync.lastError ?? '');
+  const statusLine =
+    sync.state === 'syncing'
+      ? 'Syncing…'
+      : sync.state === 'error'
+        ? signedOut
+          ? `Signed out by the server: ${sync.lastError}`
+          : `Last sync failed (retrying automatically): ${sync.lastError}`
+        : sync.state === 'offline'
+          ? sync.dirty
+            ? 'Offline. Changes are queued and sync as soon as you are back online.'
+            : 'Offline. Will sync when you are back online.'
+          : sync.dirty
+            ? 'Changes on this device are waiting to sync.'
+            : meta.lastSyncedAt
+              ? 'In sync.'
+              : 'Not synced yet.';
+
+  return (
+    <Screen width="narrow">
+      <Card>
+        <Text style={styles.title}>{config.user.name}</Text>
+        <Text muted style={styles.meta}>
+          Deck History account
+        </Text>
+        <Text style={[styles.status, sync.state === 'error' && { color: theme.bad }]}>{statusLine}</Text>
+        <Text muted style={styles.meta}>
+          {meta.lastSyncedAt ? `Last synced ${formatWhen(meta.lastSyncedAt)}` : 'Never synced'}
+          {sync.lastOutcome && sync.state !== 'error' ? ` · ${describeOutcome(sync.lastOutcome)}` : ''}
+        </Text>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.switchLabel}>Sync automatically</Text>
+            <Text muted style={styles.meta}>
+              A few seconds after each change, and whenever the app is opened.
+            </Text>
+          </View>
+          <Switch value={config.autoSync} onValueChange={setAutoSync} disabled={busy} trackColor={{ true: theme.tint }} />
+        </View>
+        {signedOut ? (
+          <Button
+            title="Sign in again"
+            onPress={() =>
+              run(async () => {
+                await signIn();
+                pokeSyncController();
+                return 'Signed in again.';
+              })
+            }
+            disabled={busy}
+          />
+        ) : (
+          <Button title="Sync now" icon="sync" onPress={syncNow} disabled={busy || sync.state === 'syncing'} />
+        )}
+      </Card>
+
+      {message ? (
+        <View style={[styles.notice, { backgroundColor: theme.goodSoft }]}>
+          <Text style={{ color: theme.good }}>{message}</Text>
+        </View>
+      ) : null}
+      {error ? (
+        <View style={[styles.notice, { backgroundColor: theme.badSoft }]}>
+          <Text style={{ color: theme.bad }}>{error}</Text>
+        </View>
+      ) : null}
+
+      <SectionTitle>Passkeys</SectionTitle>
+      <Text muted style={styles.body}>
+        A passkey signs you in without a password. Create one on each device you use, or sign in on a new device with
+        a passkey synced through your phone or password manager.
+      </Text>
+      {data.accountError ? (
+        <Card>
+          <Text style={{ color: theme.bad }}>{data.accountError}</Text>
+        </Card>
+      ) : null}
+      {data.passkeys?.map((p) => (
+        <ListItem
+          key={p.id}
+          title={p.label || 'Passkey'}
+          subtitle={`Added ${formatWhen(p.created_at)}${p.last_used_at ? ` · last used ${formatWhen(p.last_used_at)}` : ''}${p.backed_up ? ' · synced' : ''}`}
+          right={
+            data.passkeys && data.passkeys.length > 1 ? (
+              <Button title="Remove" variant="ghost" onPress={() => removePasskey(p)} disabled={busy} />
+            ) : null
+          }
+        />
+      ))}
+      <Button title="Add a passkey for this device" variant="secondary" icon="add" onPress={addThisDevice} disabled={busy || !passkeysSupported()} />
+
+      <SectionTitle>How it works</SectionTitle>
+      <Card>
+        <Text muted style={styles.body}>
+          Each sync is one request: this device sends the rows it changed and gets back what your other devices wrote
+          since its last sync. Edits are matched row by row: the most recent edit of a deck, version, sideboard plan or
+          match wins, deletions carry across, and matches logged on two devices at once are both kept.
+        </Text>
+      </Card>
+
+      <SectionTitle>If something goes wrong</SectionTitle>
+      <Card>
+        <Text muted style={styles.body}>
+          Re-sending is safe and keeps merging. The two replace buttons skip the merge and copy one side over the other.
+        </Text>
+        <Button title="Re-send everything from this device" variant="secondary" onPress={resendAll} disabled={busy} />
+        <Button title="Replace the account with this device" variant="secondary" onPress={replaceRemote} disabled={busy} />
+        <Button title="Replace this device with the account" variant="secondary" onPress={replaceLocal} disabled={busy} />
+      </Card>
+
+      <Button title="Sign out on this device" variant="secondary" onPress={signOut} disabled={busy} />
+      <Button title="Delete account" variant="danger" onPress={deleteAccount} disabled={busy} />
+    </Screen>
+  );
+}
+
+function SignedOut({
+  busy,
+  error,
+  message,
+  onCreate,
+  onSignIn,
+  onOther,
+}: {
+  busy: boolean;
+  error: string | null;
+  message: string | null;
+  onCreate: (name: string) => void;
+  onSignIn: () => void;
+  onOther: () => void;
+}) {
+  const theme = useTheme();
+  const [name, setName] = useState('');
+  const [nameError, setNameError] = useState<string | undefined>();
+  const supported = passkeysSupported();
+
+  const create = () => {
+    if (name.trim() === '') {
+      setNameError('Enter a name; it is only shown in the app and in the passkey prompt.');
+      return;
+    }
+    onCreate(name.trim());
+  };
+
+  return (
+    <>
+      <Text muted>
+        A free Deck History account keeps your decks and matches the same on every device. You sign in with a passkey,
+        so there is no password: your phone or computer confirms it is you with Face ID, Touch ID, Windows Hello or a
+        PIN.
+      </Text>
+      {!supported ? (
+        <Card>
+          <Text style={{ color: theme.bad }}>
+            Passkeys are not available here. Open the app in a recent browser (Safari, Chrome, Edge or Firefox) to
+            create an account or sign in.
+          </Text>
+        </Card>
+      ) : null}
+      <Card>
+        <Text style={styles.stepTitle}>Already have an account?</Text>
+        <Text muted style={styles.body}>
+          Use a passkey saved on this device, or one on your phone: the browser shows a QR code to scan.
+        </Text>
+        <Button title="Sign in with a passkey" onPress={onSignIn} disabled={busy || !supported} />
+      </Card>
+      <Card>
+        <Text style={styles.stepTitle}>New here?</Text>
+        <Field
+          label="Your name"
+          value={name}
+          onChangeText={(v) => {
+            setName(v);
+            setNameError(undefined);
+          }}
+          placeholder="e.g. Cal"
+          error={nameError}
+          autoCapitalize="words"
+          autoCorrect={false}
+        />
+        <Button title="Create account with a passkey" variant="secondary" onPress={create} disabled={busy || !supported} />
+        <Text muted style={styles.meta}>
+          Only your name and your decks and matches are stored. No email, no password.
+        </Text>
+      </Card>
+      {message ? (
+        <View style={[styles.notice, { backgroundColor: theme.goodSoft }]}>
+          <Text style={{ color: theme.good }}>{message}</Text>
+        </View>
+      ) : null}
+      {error ? (
+        <View style={[styles.notice, { backgroundColor: theme.badSoft }]}>
+          <Text style={{ color: theme.bad }}>{error}</Text>
+        </View>
+      ) : null}
+      <Button title="Use a different sync method" variant="ghost" onPress={onOther} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { fontSize: 18, fontWeight: '700' },
+  meta: { fontSize: 13 },
+  status: { fontSize: 15, marginTop: 4 },
+  body: { fontSize: 14 },
+  stepTitle: { fontSize: 15, fontWeight: '600', marginTop: 4 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  switchLabel: { fontSize: 15, fontWeight: '500' },
+  notice: { borderRadius: 10, padding: 12 },
+});

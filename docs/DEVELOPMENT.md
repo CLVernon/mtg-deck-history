@@ -13,16 +13,32 @@ web, SQLite runs as WebAssembly on top of the browser's private file system.
 Two providers share the same merge rules and background controller
 (`lib/syncManager.ts`); `lib/syncStore.ts` keeps exactly one connected.
 
-- **Cloudflare** (`lib/cloudSync.ts`, `worker/`): a Worker in front of a D1
-  database with one generic `rows` table (kind, uid, updated_at, deleted,
-  payload JSON, seq, device). A sync pulls rows with `seq` above the device's
-  cursor, written by other devices, merges them with the local database
-  using the rules below, then pushes rows stamped after the device's last
-  push (minus exact copies of what it just pulled). The server applies
-  pushes with last-writer-wins on `updated_at`, tombstones winning ties.
-  After a backup import, or on request, the next sync pushes every row.
-  Deploy with `npm run deploy` in `worker/`; `npm run migrate` applies the
-  D1 migrations; the `SYNC_TOKEN` secret is the only credential.
+- **Account** (`lib/cloudSync.ts`, `lib/account.ts`, `lib/passkey*.ts`,
+  `worker/`): one Cloudflare Worker and D1 database shared by every user,
+  at `SYNC_SERVER_URL` in `constants/app.ts`. Users sign in with a passkey
+  (WebAuthn through `@simplewebauthn`); the Worker issues an HMAC-signed
+  session token (`SESSION_SECRET`, valid a year) that it verifies without a
+  database read. Rows live in one generic table keyed by
+  (user_id, kind, uid) with `updated_at`, `deleted`, `payload` JSON, a
+  per-user `seq` and the writing device. A sync is a single `POST /sync`:
+  the device sends rows stamped after its last push and receives rows with
+  `seq` above its cursor written by other devices, then merges them with
+  the rules below. The server applies pushes with last-writer-wins on
+  `updated_at`, tombstones winning ties. After a backup import, or on
+  request, the next sync pushes every row.
+
+  Free-tier budget: a sync that finds nothing new costs one Worker request
+  and one index probe; a change costs one row write per row. The client
+  debounces edits for 5 s and re-pulls on foreground at most once a minute.
+  A rejected session (401) or deleted account (404) stops the retry loop.
+
+  Hosting your own: in `worker/`, `npx wrangler d1 create`, paste the id
+  into `wrangler.toml`, set `ORIGINS` there to where you serve the app,
+  `npm run migrate`, `npx wrangler secret put SESSION_SECRET` (any long
+  random string; changing it signs everyone out) and `npm run deploy`, then
+  point `SYNC_SERVER_URL` at the Worker. Passkeys are bound to the hostname
+  of the app's origin, so `ORIGINS` must list every address the app is
+  served from.
 - **GitHub** (`lib/githubSync.ts`): the whole backup as one file in a
   private repository, described next.
 
@@ -93,8 +109,10 @@ lib/backup.ts              JSON backup export, validation and import (unit teste
 lib/merge.ts               Row-level merge of two backups (unit tested)
 lib/githubSync.ts          GitHub contents-API client, sync planning and hashing (unit tested)
 components/Overlay.tsx     Screen-level floating layer; autocomplete lists render here, anchored to their field
-lib/cloudSync.ts           Cloudflare Worker client, row/backup conversion, change selection (unit tested)
-worker/                    The Cloudflare Worker and D1 migrations (own package.json, deploy with wrangler)
+lib/cloudSync.ts           Sync server client, row/backup conversion, change selection (unit tested)
+lib/account.ts             Create account / sign in / add passkey against the sync server
+lib/passkey.web.ts         WebAuthn via @simplewebauthn/browser; passkey.ts is the native stub
+worker/                    The shared Cloudflare Worker (accounts, passkeys, rows) and D1 migrations
 lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge + push
 lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
 lib/changes.ts             In-app change events that trigger sync and screen reloads

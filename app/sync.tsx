@@ -14,7 +14,7 @@ export default function SyncScreen() {
   const { data, loading } = useFocusedQuery(() => loadActiveSync().then((active) => ({ active })));
 
   if (loading || !data) return <Loading />;
-  if (data.active) return <Redirect href={data.active.provider === 'cloud' ? '/cloud-sync' : '/github-sync'} />;
+  if (data.active) return <Redirect href={data.active.provider === 'cloud' ? '/account' : '/github-sync'} />;
 
   return (
     <Screen width="narrow">
@@ -23,13 +23,12 @@ export default function SyncScreen() {
         make them and picks up the others’ whenever you open the app. Pick one of the two ways to do it.
       </Text>
       <SectionTitle>Recommended</SectionTitle>
-      <Card title="Cloudflare">
+      <Card title="Deck History account">
         <Text muted style={{ fontSize: 14 }}>
-          Your own tiny sync server on Cloudflare’s free tier: a Worker and a D1 database that only your devices can
-          reach. Changes travel row by row, so syncs are quick and there is no file-size limit. Needs a Cloudflare
-          account and a one-time deploy from the terminal.
+          Free, nothing to install: sign in with a passkey (Face ID, Touch ID, Windows Hello or a PIN) and your decks
+          and matches follow you. Changes travel row by row, so syncs are quick and there is no file-size limit.
         </Text>
-        <Button title="Set up Cloudflare sync" icon="sync" onPress={() => router.push('/cloud-sync')} />
+        <Button title="Sign in or create an account" icon="sync" onPress={() => router.push('/account')} />
       </Card>
       <SectionTitle>Alternative</SectionTitle>
       <Card title="GitHub">

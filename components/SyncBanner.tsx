@@ -19,10 +19,10 @@ export function SyncBanner() {
   if (!visible) return null;
   const tone =
     status.state === 'error'
-      ? { bg: theme.badSoft, fg: theme.bad, text: `GitHub sync failed, will retry: ${status.lastError}` }
+      ? { bg: theme.badSoft, fg: theme.bad, text: `Sync failed, will retry: ${status.lastError}` }
       : status.state === 'offline'
         ? { bg: theme.cardMuted, fg: theme.textSecondary, text: 'Offline · changes will sync when you are back online' }
-        : { bg: theme.tintSoft, fg: theme.tint, text: 'Syncing with GitHub…' };
+        : { bg: theme.tintSoft, fg: theme.tint, text: 'Syncing…' };
   return (
     <View pointerEvents="box-none" style={styles.footer}>
       <Pressable
@@ -42,7 +42,7 @@ export function SyncBanner() {
 export function useSyncBannerVisible(): boolean {
   const status = useSyncStatus();
   const pathname = usePathname();
-  if (pathname === '/sync' || pathname === '/github-sync' || pathname === '/cloud-sync') return false;
+  if (pathname === '/sync' || pathname === '/github-sync' || pathname === '/account') return false;
   if (status.state === 'off' || status.state === 'idle') return false;
   if (status.state === 'offline' && !status.dirty) return false;
   return true;

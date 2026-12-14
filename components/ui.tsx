@@ -471,7 +471,6 @@ export function ListItem({
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       style={(state) => [
         styles.listItem,

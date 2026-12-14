@@ -79,8 +79,8 @@ export async function loadCloudSyncConfig(): Promise<CloudSyncConfig | null> {
   if (!raw || !token) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<CloudSyncConfig>;
-    if (!parsed.url) return null;
-    return { url: parsed.url, token, autoSync: parsed.autoSync !== false };
+    if (!parsed.url || !parsed.user?.id) return null;
+    return { url: parsed.url, token, user: { id: parsed.user.id, name: parsed.user.name ?? '' }, autoSync: parsed.autoSync !== false };
   } catch {
     return null;
   }

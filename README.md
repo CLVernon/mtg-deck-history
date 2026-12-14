@@ -157,30 +157,28 @@ others' changes whenever you open the app. Open **Sync** from the menu on a
 phone or the rail on a wide screen and pick one of two ways to do it. Only
 one can be on at a time.
 
-### Cloudflare sync (recommended)
+### Deck History account (recommended)
 
-Your own tiny sync server on Cloudflare's free tier: a Worker and a D1
-database that only your devices can reach. Changes travel row by row, so
-syncs are quick and there is no file-size limit. You need a free
-[Cloudflare account](https://dash.cloudflare.com/sign-up) and to deploy the
-Worker once from a terminal:
+Free, and nothing to install. Open **Sync → Sign in or create an account**,
+enter a name and create a passkey: your phone or computer confirms it is you
+with Face ID, Touch ID, Windows Hello or a PIN, and there is no password.
+Only your name and your decks and matches are stored.
 
-```bash
-git clone https://github.com/CLVernon/mtg-deck-history
-cd mtg-deck-history/worker
-npm install
-npx wrangler login                                  # opens the browser once
-npx wrangler d1 create mtg-deck-history             # prints a database_id
-#   → paste the id into worker/wrangler.toml (database_id = "…")
-npx wrangler d1 migrations apply mtg-deck-history --remote
-npx wrangler secret put SYNC_TOKEN                  # paste any long random string
-npx wrangler deploy                                 # prints the Worker address
-```
+On another device, open the same screen and choose **Sign in with a
+passkey**. If your passkeys sync through iCloud Keychain, Google Password
+Manager or a password manager, the passkey is already there; otherwise the
+browser shows a QR code to scan with the phone that holds it. Once signed
+in, **Add a passkey for this device** saves one locally so you never need
+the phone again. The account screen lists every passkey and can remove one,
+sign the device out (its data stays), or delete the account and everything
+stored for it.
 
-Then in the app, open **Sync → Set up Cloudflare sync**, enter the Worker
-address (something like `mtg-deck-history-sync.you.workers.dev`) and the same
-token, on every device. To change the token later, run `wrangler secret put
-SYNC_TOKEN` again and reconnect each device.
+Passkeys work in the web app (Safari, Chrome, Edge or Firefox). The native
+builds cannot create or use one yet.
+
+The account lives on the app's shared sync server, a Cloudflare Worker and
+D1 database run by the project; see `docs/DEVELOPMENT.md` for how to host
+your own.
 
 ### GitHub sync
 
@@ -206,7 +204,8 @@ kept, an item edited on both keeps the most recent edit, and deletions carry
 across. A small pill along the bottom of the screen tells you when a sync is
 running, waiting for a connection, or has failed and will be retried; tap it
 to open the sync screen. If something ever goes wrong, the sync screen can
-replace either side with the other outright.
+re-send everything from a device or replace either side with the other
+outright.
 
 ## Backups
 

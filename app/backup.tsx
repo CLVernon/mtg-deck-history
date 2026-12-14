@@ -90,15 +90,15 @@ export default function BackupScreen() {
   return (
     <Screen width="narrow">
       <Text muted>
-        Your data lives on this device. To use the app on several devices, sync through a private GitHub repository, or
-        move a backup file by hand.
+        Your data lives on this device. To use the app on several devices, sync it with an account, or move a backup
+        file by hand.
       </Text>
 
       <SectionTitle>Sync</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
-          Keep the same data on every device automatically, through your own Cloudflare Worker or a private GitHub
-          repository. Recommended if you play on more than one device.
+          Keep the same data on every device automatically, with a free Deck History account (sign in with a passkey)
+          or a private GitHub repository. Recommended if you play on more than one device.
         </Text>
         <Button title="Set up sync" icon="sync" onPress={() => router.push('/sync')} />
       </Card>

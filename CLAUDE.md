@@ -10,9 +10,9 @@ A personal Magic: The Gathering results tracker: decks → versions → matches,
 with a sideboard guide per version and analytics. Expo SDK 58, React Native,
 TypeScript, Expo Router, expo-sqlite. It ships as a GitHub Pages web app
 (installable PWA) and can be built natively with EAS. Data is local; optional
-sync goes either through the user's own Cloudflare Worker + D1 database
-(`worker/`, recommended) or the GitHub contents API to a private repo. Only
-one provider is connected at a time (`lib/syncStore.ts`).
+sync goes either through the app's shared Cloudflare Worker + D1 database
+(`worker/`, passkey accounts, recommended) or the GitHub contents API to a
+private repo. Only one provider is connected at a time (`lib/syncStore.ts`).
 
 User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
 
@@ -54,7 +54,7 @@ public/         Web template (index.html with %BASE_URL% placeholders,
                 manifest, icons, yield.html hand-off page)
 scripts/        build-sw.mjs: fills placeholders and writes the service worker
 tests/          node --test suites for lib/ (run with npm test)
-worker/         Cloudflare Worker + D1 migrations for sync; its own package.json
+worker/         Shared sync server: Cloudflare Worker (passkey accounts, per-user rows) + D1 migrations; its own package.json
                 (npm run deploy / migrate there); excluded from the app's tsc and lint
 assets/logo/    SVG sources for every icon
 ```
@@ -95,9 +95,11 @@ assets/logo/    SVG sources for every icon
   apostrophes in JSX text.
 - **Alerts**: use `confirmAsync` / `notifyAsync` from `lib/confirm.ts`
   (`Alert.alert` is a no-op on web).
-- **External services**: Scryfall (card names and art), the user's own sync
-  Worker and the GitHub API (sync). All must fail soft so the app works
-  offline.
+- **External services**: Scryfall (card names and art), the shared sync
+  Worker (`SYNC_SERVER_URL` in `constants/app.ts`) and the GitHub API
+  (sync). All must fail soft so the app works offline. Keep the Worker on
+  Cloudflare's free tier: one request per sync, no polling, and no query
+  that scans a user's rows on an ordinary sync.
 - **Sync rows**: anything that changes the backup format changes what the
   Worker stores as `payload`; the Worker never parses payloads, so no server
   change is needed for new fields, but `parseBackup` defaults must still

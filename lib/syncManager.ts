@@ -141,9 +141,10 @@ const RETRY_DELAY_MS = 1500;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * One sync against the app's Cloudflare Worker: pull what other devices
- * wrote since this device's cursor, merge it in, then push the rows this
- * device changed since its last push. Retries when the Worker returns 5xx.
+ * One sync against the shared Cloudflare Worker, in a single request: send
+ * the rows this device changed since its last push and receive what other
+ * devices wrote since this device's cursor, then merge that in. Retries
+ * when the Worker returns 5xx.
  */
 export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, installId: string): Promise<SyncOutcome> {
   const client = new CloudClient(config);
@@ -153,21 +154,22 @@ export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, 
     try {
       // Anything written from here on carries a later stamp and is pushed next time.
       const started = new Date().toISOString();
-      const [meta, exported] = await Promise.all([loadCloudMeta(), exportBackup(db)]);
-      let local = exported;
-      const since = meta.fullPush ? null : meta.pushedUpTo;
+      const [meta, local] = await Promise.all([loadCloudMeta(), exportBackup(db)]);
+      const toPush = changedSince(local, meta.fullPush ? null : meta.pushedUpTo);
 
       const pulled: SyncRow[] = [];
       let cursor = meta.cursor;
       try {
+        let push = toPush;
         for (let more = true; more; ) {
-          const page = await client.pull(cursor, installId);
+          const page = await client.sync({ device: installId, cursor, push });
           pulled.push(...page.rows);
           cursor = page.next;
           more = page.more;
+          push = [];
         }
       } catch (e) {
-        if (isNetworkError(e)) throw new OfflineError(changedSince(local, since).length > 0, e);
+        if (isNetworkError(e)) throw new OfflineError(toPush.length > 0, e);
         throw e;
       }
 
@@ -182,13 +184,8 @@ export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, 
         if (result.localChanged) {
           await importBackup(db, result.merged);
           emitChange('replaced');
-          local = result.merged;
         }
       }
-
-      // Rows we just received are not sent back; the server already has them.
-      const toPush = changedSince(local, since, pulled);
-      if (toPush.length > 0) await client.push(installId, toPush);
       await saveCloudMeta({ cursor, pushedUpTo: started, fullPush: false, lastSyncedAt: new Date().toISOString() });
 
       if (pulled.length === 0 && toPush.length === 0) return { kind: 'nothing' };
@@ -207,8 +204,10 @@ export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, 
 // Background scheduling
 // ---------------------------------------------------------------------------
 
-const DEBOUNCE_MS = 3000;
-const FOREGROUND_THROTTLE_MS = 20_000;
+// Each run is one request to the sync server, so edits made within a few
+// seconds travel together and a quick app switch does not re-pull.
+const DEBOUNCE_MS = 5000;
+const FOREGROUND_THROTTLE_MS = 60_000;
 
 type Controller = {
   /** Sync right away (manual "Sync now"); runs even when auto sync is off. */
@@ -276,7 +275,9 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       } else {
         failures += 1;
         setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
-        if (!stopped) scheduleRetry();
+        // A rejected session or a deleted account will not fix itself; wait for the user.
+        const signedOut = e instanceof CloudError && (e.status === 401 || e.status === 404);
+        if (!stopped && !signedOut) scheduleRetry();
       }
       return null;
     } finally {

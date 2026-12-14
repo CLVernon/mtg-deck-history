@@ -1,19 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { backupToRows, changedSince, CloudClient, CloudError, normalizeWorkerUrl, rowsToBackup, type SyncRow } from '../lib/cloudSync.ts';
+import { backupToRows, changedSince, CloudClient, CloudError, rowsToBackup, type SyncRow } from '../lib/cloudSync.ts';
 import { mergeBackups } from '../lib/merge.ts';
 import { valid } from './fixtures.ts';
-
-describe('normalizeWorkerUrl', () => {
-  it('accepts a host or a URL and strips trailing slashes', () => {
-    assert.equal(normalizeWorkerUrl(' mtg-sync.alice.workers.dev '), 'https://mtg-sync.alice.workers.dev');
-    assert.equal(normalizeWorkerUrl('https://mtg-sync.alice.workers.dev/'), 'https://mtg-sync.alice.workers.dev');
-    assert.equal(normalizeWorkerUrl('http://localhost:8787/api/'), 'http://localhost:8787/api');
-    assert.equal(normalizeWorkerUrl(''), null);
-    assert.equal(normalizeWorkerUrl('ftp://x'), null);
-  });
-});
 
 describe('rows and backups', () => {
   it('round-trips a backup through sync rows, tombstones included', () => {
@@ -86,35 +76,42 @@ describe('rows and backups', () => {
 });
 
 describe('CloudClient', () => {
-  type Call = { url: string; init?: RequestInit };
-  const fake = (handler: (url: string, init?: RequestInit) => { status: number; body?: unknown }, calls: Call[]) => async (url: string, init?: RequestInit) => {
-    calls.push({ url, init });
-    const r = handler(url, init);
-    return new Response(r.body === undefined ? '' : JSON.stringify(r.body), { status: r.status });
+  type Call = { url: string; init: RequestInit };
+  const fake = (reply: (call: Call) => { status: number; body: unknown }, calls: Call[]) => async (url: string, init?: RequestInit) => {
+    const call = { url, init: init ?? {} };
+    calls.push(call);
+    const { status, body } = reply(call);
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
   };
 
-  it('sends the bearer token, pulls pages and pushes rows', async () => {
+  it('sends the session token and does one sync request with the push and the cursor', async () => {
     const calls: Call[] = [];
     const client = new CloudClient(
-      { url: 'https://sync.example', token: 'secret' },
-      fake((url) => (url.includes('/pull') ? { status: 200, body: { rows: [], next: 7, more: false } } : { status: 200, body: { accepted: 1, seq: 8 } }), calls)
+      { url: 'https://sync.example', token: 'session' },
+      fake(({ url }) => (url.endsWith('/sync') ? { status: 200, body: { rows: [], next: 7, more: false, accepted: 1 } } : { status: 404, body: { error: 'Not found' } }), calls)
     );
-    const page = await client.pull(3, 'dev1');
-    assert.deepEqual(page, { rows: [], next: 7, more: false });
-    assert.equal(calls[0].url, 'https://sync.example/pull?since=3&device=dev1&limit=500');
-    assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, 'Bearer secret');
-    assert.equal(calls[0].init?.cache, 'no-store');
-    const pushed = await client.push('dev1', [{ kind: 'deck', uid: 'd1', updated_at: 'x', deleted: 0, payload: '{}' }]);
-    assert.equal(pushed.seq, 8);
-    assert.equal(calls[1].init?.method, 'POST');
-    assert.equal(JSON.parse(calls[1].init?.body as string).device, 'dev1');
+    const row: SyncRow = { kind: 'deck', uid: 'd1', updated_at: '2026-12-01T00:00:00Z', deleted: 0, payload: '{}' };
+    const result = await client.sync({ device: 'dev-a', cursor: 3, push: [row] });
+    assert.equal(result.next, 7);
+    assert.equal(result.accepted, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'https://sync.example/sync');
+    assert.equal(calls[0].init.method, 'POST');
+    assert.equal((calls[0].init.headers as Record<string, string>).Authorization, 'Bearer session');
+    assert.deepEqual(JSON.parse(String(calls[0].init.body)), { device: 'dev-a', cursor: 3, push: [row] });
   });
 
-  it('explains auth and address problems', async () => {
+  it('sends no token before sign-in and passes the server message through', async () => {
     const calls: Call[] = [];
-    const bad = new CloudClient({ url: 'https://sync.example', token: 'wrong' }, fake(() => ({ status: 401, body: { error: 'Unauthorized' } }), calls));
-    await assert.rejects(bad.health(), (e: unknown) => e instanceof CloudError && e.status === 401 && /token does not match/.test(e.message));
-    const html = new CloudClient({ url: 'https://sync.example', token: 't' }, async () => new Response('<html>', { status: 200 }));
-    await assert.rejects(html.health(), /did not answer with JSON/);
+    const client = new CloudClient({ url: 'https://sync.example' }, fake(() => ({ status: 403, body: { error: 'Passkeys only work from the app’s own address.' } }), calls));
+    await assert.rejects(client.loginOptions(), (e: unknown) => e instanceof CloudError && e.status === 403 && /own address/.test(e.message));
+    assert.equal((calls[0].init.headers as Record<string, string>).Authorization, undefined);
+  });
+
+  it('explains an expired session and tolerates non-JSON answers', async () => {
+    const expired = new CloudClient({ url: 'https://sync.example', token: 'old' }, fake(() => ({ status: 401, body: { error: 'Your sign-in expired.' } }), []));
+    await assert.rejects(expired.me(), (e: unknown) => e instanceof CloudError && e.status === 401 && /expired.*Sign in again/s.test(e.message));
+    const html = new CloudClient({ url: 'https://sync.example', token: 't' }, fake(() => ({ status: 200, body: '<html>' }), []));
+    await assert.rejects(html.me(), /did not answer with JSON/);
   });
 });

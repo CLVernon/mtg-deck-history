@@ -60,8 +60,8 @@ export default function GitHubSyncScreen() {
             run(async () => {
               if (data.cloudConnected) {
                 const ok = await confirmAsync(
-                  'Switch from Cloudflare sync?',
-                  'Only one sync method can be on at a time. Cloudflare sync is turned off on this device; nothing on the server is deleted.',
+                  'Switch from your account?',
+                  'Only one sync method can be on at a time. This device signs out of its Deck History account; nothing in the account is deleted.',
                   'Switch'
                 );
                 if (!ok) return null;

@@ -2,17 +2,28 @@ import { parseBackup, type Backup } from './backup';
 import type { Tombstone, TombstoneKind } from './types';
 
 /**
- * Sync through the app's own Cloudflare Worker and D1 database
- * (see worker/). Rows travel one by one: the device pushes what changed
- * since its last push and pulls what other devices wrote since its cursor.
- * The same merge rules as GitHub sync decide conflicts (lib/merge.ts).
+ * Sync through the app's shared Cloudflare Worker and D1 database
+ * (see worker/). The user signs in with a passkey and gets a session
+ * token. Rows travel one by one: each sync is a single request that
+ * pushes what this device changed since its last push and brings back
+ * what other devices wrote since its cursor. The same merge rules as
+ * GitHub sync decide conflicts (lib/merge.ts).
  */
+export type CloudUser = { id: string; name: string };
+
 export type CloudSyncConfig = {
-  /** Worker URL, e.g. https://mtg-deck-history-sync.alice.workers.dev */
+  /** Server URL, normally SYNC_SERVER_URL from constants/app.ts. */
   url: string;
+  /** Session token issued at sign-in. */
   token: string;
+  user: CloudUser;
   autoSync: boolean;
 };
+
+export type CloudPasskey = { id: string; label: string; created_at: string; last_used_at: string | null; backed_up: number };
+
+export type SyncRequest = { device: string; cursor: number; push: SyncRow[]; limit?: number };
+export type SyncResponse = { rows: SyncRow[]; next: number; more: boolean; accepted: number };
 
 export type CloudSyncMeta = {
   /** Server sequence number up to which this device has pulled. */
@@ -28,25 +39,6 @@ export const emptyCloudMeta: CloudSyncMeta = { cursor: 0, pushedUpTo: null, full
 
 export type SyncRowKind = TombstoneKind;
 export type SyncRow = { kind: SyncRowKind; uid: string; updated_at: string; deleted: 0 | 1; payload: string };
-
-/** Accepts a bare host or a URL, returns "https://host" without a trailing slash, or null if unusable. */
-export function normalizeWorkerUrl(input: string): string | null {
-  let s = input.trim();
-  if (s === '') return null;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
-    if (!/^https?:\/\//i.test(s)) return null;
-  } else {
-    s = `https://${s}`;
-  }
-  try {
-    const u = new URL(s);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-    if (u.hostname === '') return null;
-    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
-  } catch {
-    return null;
-  }
-}
 
 export function backupToRows(b: Backup): SyncRow[] {
   const live = <T extends { uid: string; updated_at: string }>(kind: SyncRowKind, rows: T[]): SyncRow[] =>
@@ -105,42 +97,67 @@ export class CloudError extends Error {
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** WebAuthn JSON shapes from @simplewebauthn; kept loose here so lib/ stays free of browser types. */
+type OptionsJSON = unknown;
+type CredentialJSON = object;
+
 export class CloudClient {
-  private config: Pick<CloudSyncConfig, 'url' | 'token'>;
+  private url: string;
+  private token: string | null;
   private fetchImpl: FetchLike;
-  constructor(config: Pick<CloudSyncConfig, 'url' | 'token'>, fetchImpl?: FetchLike) {
-    this.config = config;
+  constructor(config: { url: string; token?: string | null }, fetchImpl?: FetchLike) {
+    this.url = config.url;
+    this.token = config.token ?? null;
     this.fetchImpl = fetchImpl ?? ((url, init) => fetch(url, init));
   }
 
-  health(): Promise<{ ok: boolean; rows: number; seq: number }> {
-    return this.request('GET', '/health');
+  // Accounts (no token needed)
+  registerOptions(name: string): Promise<{ options: OptionsJSON; challengeId: string }> {
+    return this.request('POST', '/auth/register/options', { name });
+  }
+  register(challengeId: string, response: CredentialJSON, label: string): Promise<{ token: string; user: CloudUser }> {
+    return this.request('POST', '/auth/register', { challengeId, response, label });
+  }
+  loginOptions(): Promise<{ options: OptionsJSON; challengeId: string }> {
+    return this.request('POST', '/auth/login/options', {});
+  }
+  login(challengeId: string, response: CredentialJSON): Promise<{ token: string; user: CloudUser }> {
+    return this.request('POST', '/auth/login', { challengeId, response });
   }
 
-  pull(since: number, device: string, limit = 500): Promise<{ rows: SyncRow[]; next: number; more: boolean }> {
-    const q = new URLSearchParams({ since: String(since), device, limit: String(limit) });
-    return this.request('GET', `/pull?${q.toString()}`);
+  // Signed in
+  me(): Promise<{ user: CloudUser; passkeys: CloudPasskey[]; rows: number; seq: number }> {
+    return this.request('GET', '/me');
   }
-
-  push(device: string, rows: SyncRow[]): Promise<{ accepted: number; seq: number }> {
-    return this.request('POST', '/push', { device, rows });
+  sync(body: SyncRequest): Promise<SyncResponse> {
+    return this.request('POST', '/sync', body);
   }
-
   replace(device: string, rows: SyncRow[]): Promise<{ accepted: number; seq: number }> {
     return this.request('POST', '/replace', { device, rows });
   }
-
   snapshot(): Promise<{ rows: SyncRow[]; seq: number }> {
     return this.request('GET', '/snapshot');
   }
+  passkeyOptions(): Promise<{ options: OptionsJSON; challengeId: string }> {
+    return this.request('POST', '/passkeys/options', {});
+  }
+  addPasskey(challengeId: string, response: CredentialJSON, label: string): Promise<{ passkey: CloudPasskey }> {
+    return this.request('POST', '/passkeys', { challengeId, response, label });
+  }
+  removePasskey(id: string): Promise<{ ok: boolean }> {
+    return this.request('DELETE', `/passkeys/${encodeURIComponent(id)}`);
+  }
+  deleteAccount(): Promise<{ ok: boolean }> {
+    return this.request('DELETE', '/account');
+  }
 
-  private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-    const res = await this.fetchImpl(`${this.config.url}${path}`, {
+  private async request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+    const res = await this.fetchImpl(`${this.url}${path}`, {
       method,
       cache: 'no-store',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${this.config.token}`,
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -156,15 +173,16 @@ export class CloudClient {
       const apiMessage = json && typeof json === 'object' && typeof (json as { error?: unknown }).error === 'string' ? (json as { error: string }).error : '';
       const hint =
         res.status === 401
-          ? 'The sync token does not match the one set on the Worker.'
-          : res.status === 404
-            ? 'Nothing answers at that URL. Check the Worker address.'
+          ? 'Sign in again with your passkey.'
+          : res.status === 404 && this.token
+            ? 'Sign out on this device, then sign in to another account or create a new one.'
             : res.status >= 500
-              ? 'The Worker had trouble; the next sync will try again.'
+              ? 'The sync server had trouble; the next sync will try again.'
               : '';
-      throw new CloudError([`Sync server returned ${res.status}${apiMessage ? ` (${apiMessage})` : ''}.`, hint].filter(Boolean).join(' '), res.status);
+      const message = apiMessage || `Sync server returned ${res.status}.`;
+      throw new CloudError(hint && !message.includes(hint) ? `${message} ${hint}` : message, res.status);
     }
-    if (json === null || typeof json !== 'object') throw new CloudError('The sync server did not answer with JSON. Check the Worker address.', res.status);
+    if (json === null || typeof json !== 'object') throw new CloudError('The sync server did not answer with JSON.', res.status);
     return json as T;
   }
 }
