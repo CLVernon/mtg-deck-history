@@ -34,6 +34,15 @@ describe('parseBackup', () => {
     assert.deepEqual(b.tombstones, []);
   });
 
+  it('defaults mtgo to paper for files written before the flag existed, and reads true/1', () => {
+    const raw = JSON.parse(JSON.stringify(valid())) as { matches: Record<string, unknown>[] };
+    delete raw.matches[0].mtgo;
+    assert.equal(parseBackup(JSON.stringify(raw)).matches[0].mtgo, 0);
+    raw.matches[0].mtgo = true;
+    assert.equal(parseBackup(JSON.stringify(raw)).matches[0].mtgo, 1);
+    raw.matches[0].mtgo = 1;
+    assert.equal(parseBackup(JSON.stringify(raw)).matches[0].mtgo, 1);
+  });
   it('normalizes an unknown play_draw to empty', () => {
     const raw = valid();
     (raw.matches[0] as { play_draw: string }).play_draw = 'something';

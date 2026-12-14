@@ -1,6 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
 import { CardListEditor } from '@/components/CardListEditor';
@@ -8,13 +9,19 @@ import { DateField } from '@/components/DateField';
 import { NumberStepper } from '@/components/NumberStepper';
 import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
+import { symbolName } from '@/components/icons';
 import { Button, Card, Chip, ChipRow, Field, Grid } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
 import { joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
-import { findGuideEntry, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
-import { summarizePastPlans, type PastPlan } from '@/lib/sideboarding';
-import type { DeckVersion, MatchInput, OpponentDeckHistory, PlayDraw, SideboardGuideEntry } from '@/lib/types';
-import { versionTitle } from '@/lib/versions';
+import { findGuideEntry, listGuideEntriesForDeck, listNotedMatches, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
+import { matchupNotes, similarGuides, summarizePastPlans, type MatchupNote, type PastPlan } from '@/lib/sideboarding';
+import type { DeckVersion, MatchInput, OpponentDeckHistory, PlayDraw, SideboardGuideEntry, SideboardGuideEntryWithContext } from '@/lib/types';
+import { versionName, versionTitle } from '@/lib/versions';
+
+/** Where an opponent's Magic Online results can be looked up by their MTGO name. */
+export function mtgoPlayerUrl(name: string): string {
+  return `https://www.mtggoldfish.com/player/${encodeURIComponent(name.trim())}`;
+}
 
 export type MatchSuggestions = {
   opponent_name: string[];
@@ -26,6 +33,7 @@ export function MatchForm({
   versions,
   initial,
   defaultEvent = '',
+  defaultMtgo = false,
   excludeMatchId = 0,
   suggestions,
   onSubmit,
@@ -37,6 +45,8 @@ export function MatchForm({
   initial?: MatchInput;
   /** For a new match: the event to start with (the one used earlier today). */
   defaultEvent?: string;
+  /** For a new match: whether it starts ticked as played on Magic Online (like the last match today). */
+  defaultMtgo?: boolean;
   /** When editing: the match itself, so it is not offered as a previous plan. */
   excludeMatchId?: number;
   suggestions: MatchSuggestions;
@@ -49,6 +59,7 @@ export function MatchForm({
   const [versionId, setVersionId] = useState<number>(initial?.version_id ?? versions[0]?.id ?? 0);
   const [playedAt, setPlayedAt] = useState(initial?.played_at ?? todayISODate());
   const [event, setEvent] = useState(initial?.event ?? defaultEvent);
+  const [mtgo, setMtgo] = useState(initial ? initial.mtgo === 1 : defaultMtgo);
   const [opponentName, setOpponentName] = useState(initial?.opponent_name ?? '');
   const [opponentDeck, setOpponentDeck] = useState(initial?.opponent_deck ?? '');
   const [wins, setWins] = useState(initial?.game_wins ?? 0);
@@ -71,7 +82,13 @@ export function MatchForm({
   ]);
   const [opponentHistory, setOpponentHistory] = useState<OpponentDeckHistory[]>([]);
   const [guide, setGuide] = useState<SideboardGuideEntry | null>(null);
+  // Every plan the deck has, so a matchup without one can borrow a similar deck's.
+  const [deckGuides, setDeckGuides] = useState<SideboardGuideEntryWithContext[]>([]);
+  const [guideQuery, setGuideQuery] = useState('');
+  const [borrowed, setBorrowed] = useState<SideboardGuideEntryWithContext | null>(null);
   const [pastPlans, setPastPlans] = useState<PastPlan[]>([]);
+  const [matchupNoteList, setNotedMatches] = useState<MatchupNote[]>([]);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dateError, setDateError] = useState<string | undefined>();
 
@@ -97,12 +114,18 @@ export function MatchForm({
   useEffect(() => {
     let cancelled = false;
     const handle = setTimeout(async () => {
-      const [entry, earlier] = await Promise.all([
+      const [entry, earlier, noted, allGuides] = await Promise.all([
         versionId ? findGuideEntry(db, versionId, opponentDeck) : Promise.resolve(null),
         deckId ? listSideboardedMatches(db, deckId, opponentDeck, excludeMatchId) : Promise.resolve([]),
+        deckId ? listNotedMatches(db, deckId, opponentDeck, excludeMatchId) : Promise.resolve([]),
+        deckId && opponentDeck.trim() !== '' ? listGuideEntriesForDeck(db, deckId) : Promise.resolve([]),
       ]);
       if (cancelled) return;
+      setDeckGuides(allGuides);
       setGuide(entry);
+      setBorrowed(null);
+      setGuideQuery('');
+      setNotedMatches(matchupNotes(noted));
       const text = entry ? [entry.cards_in, entry.cards_out].filter((s) => s.trim() !== '').join('\n') : '';
       setPastPlans(summarizePastPlans(earlier, versionId, text));
     }, 200);
@@ -113,6 +136,9 @@ export function MatchForm({
   }, [db, deckId, versionId, opponentDeck, excludeMatchId]);
 
   const outcome = matchOutcome({ game_wins: wins, game_losses: losses, game_draws: draws, played_at: playedAt });
+  const shown = guide ?? borrowed;
+  const shownText = shown ? [shown.cards_in, shown.cards_out].filter((s) => s.trim() !== '').join('\n') : '';
+  const similar = useMemo(() => (guide ? [] : similarGuides(deckGuides, versionId, guideQuery, opponentDeck)), [guide, deckGuides, versionId, guideQuery, opponentDeck]);
   const currentVersion = versions.find((v) => v.id === versionId);
   const decklist = useMemo(() => parseDecklist(currentVersion?.decklist ?? ''), [currentVersion?.decklist]);
 
@@ -134,6 +160,7 @@ export function MatchForm({
         game_losses: losses,
         game_draws: draws,
         play_draw: playDraw,
+        mtgo: mtgo ? 1 : 0,
         sideboarded: joinSideboarded(plan.cards_in, plan.cards_out),
         notes,
         game1_notes: gameNotes[0],
@@ -183,6 +210,10 @@ export function MatchForm({
               placeholder="FNM, RCQ, Modern Challenge…"
               autoCapitalize="words"
             />
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Played on Magic Online</Text>
+              <Switch value={mtgo} onValueChange={setMtgo} trackColor={{ true: theme.tint }} accessibilityLabel="Played on Magic Online" />
+            </View>
             <AutocompleteInput
               label="Opponent"
               value={opponentName}
@@ -219,6 +250,44 @@ export function MatchForm({
                 </Text>
               </View>
             ) : null}
+            {mtgo && opponentName.trim() !== '' ? (
+              <Button
+                title={`${opponentName.trim()}’s MTGO results on MTGGoldfish`}
+                variant="ghost"
+                icon="openLink"
+                onPress={() => void Linking.openURL(mtgoPlayerUrl(opponentName))}
+              />
+            ) : null}
+            {matchupNoteList.length > 0 ? (
+              <View style={[styles.notebook, { borderColor: theme.border }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: notesOpen }}
+                  onPress={() => setNotesOpen((o) => !o)}
+                  style={styles.notebookHeader}>
+                  <Text style={styles.notebookTitle}>
+                    Previous notes vs {opponentDeck.trim()} ({matchupNoteList.length})
+                  </Text>
+                  <View style={{ transform: [{ rotate: notesOpen ? '90deg' : '0deg' }] }}>
+                    <SymbolView name={symbolName('chevron')} tintColor={theme.textSecondary} size={18} />
+                  </View>
+                </Pressable>
+                {notesOpen
+                  ? matchupNoteList.map((n) => (
+                      <View key={n.matchId} style={styles.note}>
+                        <Text muted style={styles.noteHeading}>
+                          {n.playedAt} · {n.heading}
+                        </Text>
+                        {n.lines.map((line, i) => (
+                          <Text key={i} style={styles.noteLine}>
+                            {line}
+                          </Text>
+                        ))}
+                      </View>
+                    ))
+                  : null}
+              </View>
+            ) : null}
           </Card>
 
           <Card>
@@ -243,23 +312,46 @@ export function MatchForm({
         </View>
         <View style={styles.column}>
           <Card>
-            {guide ? (
+            {shown ? (
               <View style={[styles.guideBox, { backgroundColor: theme.tintSoft }]}>
-                <Text style={styles.guideTitle}>Sideboard guide for {guide.opponent_deck}</Text>
-                {guideText ? <Text style={styles.guideBody}>{guideText}</Text> : null}
-                {guide.notes ? (
+                <Text style={styles.guideTitle}>
+                  Sideboard guide for {shown.opponent_deck}
+                  {borrowed ? ` (${versionName(borrowed)})` : ''}
+                </Text>
+                {borrowed ? (
                   <Text muted style={styles.guideNotes}>
-                    {guide.notes}
+                    Borrowed from a similar matchup; check it fits {opponentDeck.trim()}.
                   </Text>
                 ) : null}
-                {guideText && planEmpty ? (
-                  <Button title="Use this plan" variant="secondary" onPress={() => copyPlan(guideText)} />
+                {shownText ? <Text style={styles.guideBody}>{shownText}</Text> : null}
+                {shown.notes ? (
+                  <Text muted style={styles.guideNotes}>
+                    {shown.notes}
+                  </Text>
+                ) : null}
+                {shownText && planEmpty ? (
+                  <Button title="Use this plan" variant="secondary" onPress={() => copyPlan(shownText)} />
+                ) : null}
+                {borrowed ? <Button title="Pick another" variant="ghost" onPress={() => setBorrowed(null)} /> : null}
+              </View>
+            ) : null}
+            {!guide && opponentDeck.trim() !== '' && currentVersion ? (
+              <View style={styles.borrow}>
+                <Text muted style={styles.guideNotes}>
+                  No sideboard guide entry for {opponentDeck.trim()} in {versionTitle(currentVersion, ' ')}.
+                  {!borrowed && (similar.length > 0 || guideQuery !== '') ? ' Borrow a similar matchup’s plan:' : ''}
+                </Text>
+                {deckGuides.length > 0 && !borrowed ? (
+                  <>
+                    <Field value={guideQuery} onChangeText={setGuideQuery} placeholder="Search your other plans" autoCapitalize="words" />
+                    <ChipRow>
+                      {similar.slice(0, 8).map((g) => (
+                        <Chip key={g.id} label={`${g.opponent_deck} · ${versionName(g)}`} selected={false} onPress={() => setBorrowed(g)} />
+                      ))}
+                    </ChipRow>
+                  </>
                 ) : null}
               </View>
-            ) : opponentDeck.trim() !== '' && currentVersion ? (
-              <Text muted style={styles.guideNotes}>
-                No sideboard guide entry for {opponentDeck.trim()} in {versionTitle(currentVersion, ' ')}.
-              </Text>
             ) : null}
             {pastPlans.length > 0 ? (
               <View style={styles.pastPlans}>
@@ -349,6 +441,15 @@ const styles = StyleSheet.create({
   pastPlanMeta: { fontSize: 12 },
   gameNotes: { minHeight: 64 },
   history: { gap: 6 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 2 },
+  switchLabel: { fontSize: 15, fontWeight: '500' },
+  notebook: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 10, gap: 8 },
+  notebookHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  notebookTitle: { fontSize: 14, fontWeight: '600' },
+  note: { gap: 2 },
+  noteHeading: { fontSize: 12 },
+  noteLine: { fontSize: 14 },
+  borrow: { gap: 8 },
   historyTitle: { fontSize: 13, fontWeight: '500' },
   historyHint: { fontSize: 12 },
   error: { fontSize: 12 },

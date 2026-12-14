@@ -22,7 +22,7 @@ export default function NewMatchScreen() {
         listSuggestions(db, 'opponent_deck'),
         listMatchesOn(db, todayISODate()),
       ]);
-      return { versions, suggestions: { opponent_name, event, opponent_deck }, defaultEvent: suggestedEvent(today, todayISODate()) };
+      return { versions, suggestions: { opponent_name, event, opponent_deck }, defaultEvent: suggestedEvent(today, todayISODate()), defaultMtgo: today[0]?.mtgo === 1 };
     },
     [id]
   );
@@ -42,6 +42,7 @@ export default function NewMatchScreen() {
         versions={data.versions}
         suggestions={data.suggestions}
         defaultEvent={data.defaultEvent}
+        defaultMtgo={data.defaultMtgo}
         submitLabel="Save match"
         onSubmit={async (input) => {
           await createMatch(db, id, input);

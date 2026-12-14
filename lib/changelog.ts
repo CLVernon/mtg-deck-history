@@ -28,6 +28,9 @@ export const RELEASES: readonly Release[] = [
       'The server keeps the contents of deleted rows, so a wipe that does get through can be undone.',
       'Sideboard plans show how many cards come in and go out, with a warning when the two differ.',
       'A sideboard plan can be duplicated for another matchup, from the guide list or while editing it.',
+      'When logging a match against a deck that has no plan, borrow a similar matchup’s plan from any version of the deck.',
+      'Previous notes against the opponent deck fold out in the match form.',
+      'A Played on Magic Online tick on each match, shown as an MTGO tag in lists, with a link to the opponent’s MTGO results.',
     ],
   },
   {

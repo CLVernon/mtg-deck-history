@@ -307,6 +307,21 @@ export async function listGuideEntriesForOpponentDeck(
   );
 }
 
+/** Every plan written for a deck, across its versions, newest version first: the pool a similar matchup can borrow from. */
+export async function listGuideEntriesForDeck(db: SQLiteDatabase, deckId: number): Promise<SideboardGuideEntryWithContext[]> {
+  return db.getAllAsync<SideboardGuideEntryWithContext>(
+    `
+    SELECT g.*, d.id AS deck_id, d.name AS deck_name, v.version_number, v.minor_number, v.label AS version_label
+    FROM sideboard_guide_entries g
+    JOIN deck_versions v ON v.id = g.version_id
+    JOIN decks d ON d.id = v.deck_id
+    WHERE d.id = ?
+    ORDER BY v.version_number DESC, v.minor_number DESC, g.opponent_deck COLLATE NOCASE ASC
+  `,
+    deckId
+  );
+}
+
 export async function createGuideEntry(db: SQLiteDatabase, versionId: number, input: GuideEntryInput): Promise<number> {
   const now = nowIso();
   const result = await db.runAsync(
@@ -413,6 +428,19 @@ export async function listMatchesForOpponentDeck(
 }
 
 /** Earlier matches of this deck against an opponent deck that recorded what was sideboarded, newest first. */
+/** Earlier matches of this deck against an opponent deck that carry any notes, newest first: the matchup's notebook. */
+export async function listNotedMatches(db: SQLiteDatabase, deckId: number, opponentDeck: string, excludeMatchId = 0): Promise<MatchWithContext[]> {
+  const needle = clean(opponentDeck);
+  if (needle === '') return [];
+  return db.getAllAsync<MatchWithContext>(
+    `${MATCH_SELECT} WHERE m.deck_id = ? AND m.opponent_deck = ? COLLATE NOCASE AND m.id <> ?
+       AND (trim(m.notes) <> '' OR trim(m.game1_notes) <> '' OR trim(m.game2_notes) <> '' OR trim(m.game3_notes) <> '')${MATCH_ORDER} LIMIT 30`,
+    deckId,
+    needle,
+    excludeMatchId
+  );
+}
+
 export async function listSideboardedMatches(
   db: SQLiteDatabase,
   deckId: number,
@@ -455,8 +483,8 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
   const now = nowIso();
   const result = await db.runAsync(
     `INSERT INTO matches
-      (uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, mtgo, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     newUid(),
     deckId,
     input.version_id,
@@ -467,6 +495,7 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
     input.game_losses,
     input.game_draws,
     input.play_draw,
+    input.mtgo ? 1 : 0,
     input.notes.trim(),
     input.game1_notes.trim(),
     input.game2_notes.trim(),
@@ -484,7 +513,7 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
   await db.runAsync(
     `UPDATE matches SET
       version_id = ?, opponent_name = ?, event = ?, opponent_deck = ?,
-      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, game1_notes = ?, game2_notes = ?, game3_notes = ?,
+      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, mtgo = ?, notes = ?, game1_notes = ?, game2_notes = ?, game3_notes = ?,
       sideboarded = ?, played_at = ?, updated_at = ?
      WHERE id = ?`,
     input.version_id,
@@ -495,6 +524,7 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
     input.game_losses,
     input.game_draws,
     input.play_draw,
+    input.mtgo ? 1 : 0,
     input.notes.trim(),
     input.game1_notes.trim(),
     input.game2_notes.trim(),

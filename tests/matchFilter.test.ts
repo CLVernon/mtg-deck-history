@@ -7,7 +7,7 @@ import type { MatchWithContext } from '../lib/types.ts';
 const base: MatchWithContext = {
   id: 1, uid: 'm', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
   deck_id: 1, version_id: 10, opponent_name: 'Alice', event: 'FNM', opponent_deck: 'Amulet Titan',
-  game_wins: 2, game_losses: 0, game_draws: 0, play_draw: 'play', notes: '', game1_notes: '', game2_notes: '', game3_notes: '',
+  game_wins: 2, game_losses: 0, game_draws: 0, play_draw: 'play', mtgo: 0, notes: '', game1_notes: '', game2_notes: '', game3_notes: '',
   sideboarded: '', played_at: '2026-12-01', deck_name: 'Boros', version_number: 1, minor_number: 0, version_label: '',
 };
 const m = (over: Partial<MatchWithContext>): MatchWithContext => ({ ...base, ...over });

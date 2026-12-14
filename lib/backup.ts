@@ -55,6 +55,7 @@ export type BackupMatch = {
   game_losses: number;
   game_draws: number;
   play_draw: PlayDraw;
+  mtgo: 0 | 1;
   notes: string;
   game1_notes: string;
   game2_notes: string;
@@ -91,7 +92,7 @@ export async function exportBackup(db: SQLiteDatabase): Promise<Backup> {
     ),
     db.getAllAsync<BackupMatch>(
       `SELECT m.uid, d.uid AS deck_uid, v.uid AS version_uid, m.opponent_name, m.event, m.opponent_deck,
-              m.game_wins, m.game_losses, m.game_draws, m.play_draw, m.notes, m.game1_notes, m.game2_notes, m.game3_notes,
+              m.game_wins, m.game_losses, m.game_draws, m.play_draw, m.mtgo, m.notes, m.game1_notes, m.game2_notes, m.game3_notes,
               m.sideboarded, m.played_at, m.created_at, m.updated_at
        FROM matches m JOIN decks d ON d.id = m.deck_id JOIN deck_versions v ON v.id = m.version_id ORDER BY m.id`
     ),
@@ -314,6 +315,7 @@ function parseMatch(raw: unknown, legacy: boolean, ref: RefFn): BackupMatch {
     game_losses: int(raw, 'game_losses', 'A match'),
     game_draws: int(raw, 'game_draws', 'A match'),
     play_draw: pd === 'play' || pd === 'draw' ? pd : '',
+    mtgo: raw.mtgo === 1 || raw.mtgo === true ? 1 : 0,
     notes: str(raw, 'notes'),
     game1_notes: str(raw, 'game1_notes'),
     game2_notes: str(raw, 'game2_notes'),
@@ -414,8 +416,8 @@ export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<
     for (const m of backup.matches) {
       await db.runAsync(
         `INSERT INTO matches
-          (id, uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (id, uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, mtgo, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         matchIds.get(m.uid) ?? null,
         m.uid,
         newDeckIds.get(m.deck_uid)!,
@@ -427,6 +429,7 @@ export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<
         m.game_losses,
         m.game_draws,
         m.play_draw,
+        m.mtgo,
         m.notes,
         m.game1_notes,
         m.game2_notes,

@@ -140,4 +140,9 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync("ALTER TABLE decks ADD COLUMN key_card_image TEXT NOT NULL DEFAULT ''");
     await db.execAsync('PRAGMA user_version = 7');
   }
+  if (current < 8) {
+    // Whether the match was played on Magic Online (1) or in paper (0).
+    await db.execAsync('ALTER TABLE matches ADD COLUMN mtgo INTEGER NOT NULL DEFAULT 0');
+    await db.execAsync('PRAGMA user_version = 8');
+  }
 }

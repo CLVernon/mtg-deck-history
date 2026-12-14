@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { planKey, summarizePastPlans } from '../lib/sideboarding.ts';
-import type { MatchWithContext } from '../lib/types.ts';
+import { matchupNotes, planKey, similarGuides, summarizePastPlans } from '../lib/sideboarding.ts';
+import type { MatchWithContext, SideboardGuideEntryWithContext } from '../lib/types.ts';
 
 const base: MatchWithContext = {
   id: 1, uid: 'm', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
   deck_id: 1, version_id: 10, opponent_name: 'Alice', event: '', opponent_deck: 'Amulet Titan',
-  game_wins: 2, game_losses: 0, game_draws: 0, play_draw: '', notes: '', game1_notes: '', game2_notes: '', game3_notes: '', sideboarded: '', played_at: '2026-12-01',
+  game_wins: 2, game_losses: 0, game_draws: 0, play_draw: '', mtgo: 0, notes: '', game1_notes: '', game2_notes: '', game3_notes: '', sideboarded: '', played_at: '2026-12-01',
   deck_name: 'Boros', version_number: 1, minor_number: 0, version_label: '',
 };
 const m = (over: Partial<MatchWithContext>): MatchWithContext => ({ ...base, ...over });
@@ -57,5 +57,38 @@ describe('sideboarding', () => {
 
   it('skips matches whose sideboarding is blank', () => {
     assert.deepEqual(summarizePastPlans([m({ sideboarded: '  ' })], 10, ''), []);
+  });
+});
+
+describe('similar guides', () => {
+  const g = (id: number, version_id: number, opponent_deck: string, cards_in = '+1 Blood Moon', version_number = 1, minor_number = 0): SideboardGuideEntryWithContext => ({
+    id, uid: `g${id}`, created_at: '', updated_at: '', version_id, opponent_deck, cards_in, cards_out: '', notes: '',
+    deck_id: 1, deck_name: 'Boros', version_number, minor_number, version_label: '',
+  });
+  // Newest version first, as the repository returns them.
+  const entries = [g(5, 20, 'Amulet Titan', '+1 Blood Moon', 2), g(6, 20, 'Tron', '', 2), g(1, 10, 'Amulet Titan'), g(2, 10, 'Titan Shift'), g(3, 10, 'Tron'), g(4, 10, 'Burn')];
+  it('offers one plan per opponent deck, the selected version first, then alphabetical', () => {
+    assert.deepEqual(similarGuides(entries, 10, '').map((e) => `${e.opponent_deck}@${e.version_id}`), ['Amulet Titan@10', 'Burn@10', 'Titan Shift@10', 'Tron@10']);
+    assert.deepEqual(similarGuides(entries, 20, '').map((e) => `${e.opponent_deck}@${e.version_id}`), ['Amulet Titan@20', 'Burn@10', 'Titan Shift@10', 'Tron@10']);
+  });
+  it('filters on the name and leaves out the matchup being logged', () => {
+    assert.deepEqual(similarGuides(entries, 10, 'titan').map((e) => e.opponent_deck), ['Amulet Titan', 'Titan Shift']);
+    assert.deepEqual(similarGuides(entries, 10, 'titan', 'Amulet Titan').map((e) => e.opponent_deck), ['Titan Shift']);
+    assert.deepEqual(similarGuides(entries, 10, 'nothing'), []);
+  });
+});
+
+describe('matchup notes', () => {
+  it('keeps only matches with notes and labels each game', () => {
+    const notes = matchupNotes([
+      { ...base, id: 3, played_at: '2026-12-03', game1_notes: 'Mulled to 6.', notes: 'Keep Blood Moon in.', event: 'FNM', play_draw: 'draw', mtgo: 1, version_number: 1, minor_number: 1 },
+      { ...base, id: 2, played_at: '2026-12-02' },
+      { ...base, id: 1, played_at: '2026-12-01', game_wins: 0, game_losses: 2, game3_notes: 'n/a', notes: '' },
+    ]);
+    assert.deepEqual(notes.map((n) => n.matchId), [3, 1]);
+    assert.equal(notes[0].heading, 'W 2-0 · v1.1 · FNM · vs Alice · on the draw · MTGO');
+    assert.deepEqual(notes[0].lines, ['Game 1: Mulled to 6.', 'Keep Blood Moon in.']);
+    assert.equal(notes[1].heading, 'L 0-2 · v1 · vs Alice');
+    assert.deepEqual(notes[1].lines, ['Game 3: n/a']);
   });
 });

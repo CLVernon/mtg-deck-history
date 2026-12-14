@@ -1,6 +1,32 @@
 import { matchOutcome, normalizeKey } from './analytics';
-import type { MatchWithContext } from './types';
+import type { MatchWithContext, SideboardGuideEntryWithContext } from './types';
 import { versionName } from './versions';
+
+/**
+ * Plans the deck has for other matchups, to borrow from when the opponent
+ * deck being logged has none: one per opponent deck (the selected version's
+ * plan, else the newest version's), filtered by `query` on the opponent
+ * deck's name, plans for the selected version first, then alphabetical.
+ * Empty plans (no cards in or out) are left out.
+ */
+export function similarGuides(entries: SideboardGuideEntryWithContext[], versionId: number, query: string, exclude = ''): SideboardGuideEntryWithContext[] {
+  const q = normalizeKey(query);
+  const skip = normalizeKey(exclude);
+  const best = new Map<string, SideboardGuideEntryWithContext>();
+  for (const e of entries) {
+    const key = normalizeKey(e.opponent_deck);
+    if (key === skip || (e.cards_in.trim() === '' && e.cards_out.trim() === '')) continue;
+    if (q !== '' && !key.includes(q)) continue;
+    const held = best.get(key);
+    // Entries arrive newest version first, so the first one seen is the newest; the selected version beats it.
+    if (!held || (e.version_id === versionId && held.version_id !== versionId)) best.set(key, e);
+  }
+  return [...best.values()].sort((a, b) => {
+    const as = a.version_id === versionId ? 0 : 1;
+    const bs = b.version_id === versionId ? 0 : 1;
+    return as !== bs ? as - bs : a.opponent_deck.localeCompare(b.opponent_deck, undefined, { sensitivity: 'base' });
+  });
+}
 
 /** One distinct way the deck has been sideboarded against an opponent deck before. */
 export type PastPlan = {
@@ -17,6 +43,43 @@ export type PastPlan = {
   /** True when the plan is the same set of lines as the guide's cards in/out. */
   matchesGuide: boolean;
 };
+
+/** One earlier match's notes against the opponent deck, for the match form's notebook. */
+export type MatchupNote = {
+  matchId: number;
+  playedAt: string;
+  /** "W 2-1 · v1.1 · FNM · on the play" */
+  heading: string;
+  /** "Game 1: …" lines and the match notes, in order, blanks skipped. */
+  lines: string[];
+};
+
+/** Turns earlier matches (newest first) into readable notes; matches without notes are left out. */
+export function matchupNotes(matches: MatchWithContext[]): MatchupNote[] {
+  const out: MatchupNote[] = [];
+  for (const m of matches) {
+    const lines = [
+      m.game1_notes.trim() ? `Game 1: ${m.game1_notes.trim()}` : '',
+      m.game2_notes.trim() ? `Game 2: ${m.game2_notes.trim()}` : '',
+      m.game3_notes.trim() ? `Game 3: ${m.game3_notes.trim()}` : '',
+      m.notes.trim(),
+    ].filter((l) => l !== '');
+    if (lines.length === 0) continue;
+    const games = `${m.game_wins}-${m.game_losses}${m.game_draws ? `-${m.game_draws}` : ''}`;
+    const heading = [
+      `${matchOutcome(m)} ${games}`,
+      versionName(m),
+      m.event.trim() || '',
+      m.opponent_name.trim() ? `vs ${m.opponent_name.trim()}` : '',
+      m.play_draw === 'play' ? 'on the play' : m.play_draw === 'draw' ? 'on the draw' : '',
+      m.mtgo ? 'MTGO' : '',
+    ]
+      .filter((p) => p !== '')
+      .join(' · ');
+    out.push({ matchId: m.id, playedAt: m.played_at, heading, lines });
+  }
+  return out;
+}
 
 /** Lines of a plan in canonical form so "+2 Wear // Tear\n-2 Bolt" equals "-2 bolt\n+2 wear // tear". */
 export function planKey(text: string): string {
