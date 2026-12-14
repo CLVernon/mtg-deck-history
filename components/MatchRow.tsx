@@ -9,7 +9,7 @@ import { matchOutcome } from '@/lib/analytics';
 import type { MatchWithContext } from '@/lib/types';
 import { versionTitle } from '@/lib/versions';
 
-export type MatchRowMode = 'deck' | 'player' | 'opponentDeck' | 'full';
+export type MatchRowMode = 'deck' | 'player' | 'opponentDeck' | 'event' | 'full';
 
 /**
  * A single match in a history list. `mode` chooses which facts to show so a
@@ -30,12 +30,12 @@ export function MatchRow({ match, mode = 'deck' }: { match: MatchWithContext; mo
       ? `${match.deck_name} vs ${oppDeck}`
       : mode === 'opponentDeck'
         ? `${match.deck_name} vs ${opponent}`
-        : mode === 'full'
+        : mode === 'full' || mode === 'event'
           ? `${match.deck_name} vs ${oppDeck}`
           : `vs ${oppDeck}`;
   const details = [
-    mode === 'deck' || mode === 'full' ? opponent : null,
-    match.event || null,
+    mode === 'deck' || mode === 'full' || mode === 'event' ? opponent : null,
+    mode === 'event' ? null : match.event || null,
     mode === 'deck' || mode === 'player' || mode === 'opponentDeck' ? version : null,
     match.play_draw === 'play' ? 'on the play' : match.play_draw === 'draw' ? 'on the draw' : null,
   ]

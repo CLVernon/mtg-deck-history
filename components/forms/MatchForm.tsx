@@ -25,6 +25,7 @@ export type MatchSuggestions = {
 export function MatchForm({
   versions,
   initial,
+  defaultEvent = '',
   excludeMatchId = 0,
   suggestions,
   onSubmit,
@@ -34,6 +35,8 @@ export function MatchForm({
   /** Newest first. */
   versions: DeckVersion[];
   initial?: MatchInput;
+  /** For a new match: the event to start with (the one used earlier today). */
+  defaultEvent?: string;
   /** When editing: the match itself, so it is not offered as a previous plan. */
   excludeMatchId?: number;
   suggestions: MatchSuggestions;
@@ -45,7 +48,7 @@ export function MatchForm({
   const theme = useTheme();
   const [versionId, setVersionId] = useState<number>(initial?.version_id ?? versions[0]?.id ?? 0);
   const [playedAt, setPlayedAt] = useState(initial?.played_at ?? todayISODate());
-  const [event, setEvent] = useState(initial?.event ?? '');
+  const [event, setEvent] = useState(initial?.event ?? defaultEvent);
   const [opponentName, setOpponentName] = useState(initial?.opponent_name ?? '');
   const [opponentDeck, setOpponentDeck] = useState(initial?.opponent_deck ?? '');
   const [wins, setWins] = useState(initial?.game_wins ?? 0);

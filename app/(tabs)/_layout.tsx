@@ -8,8 +8,8 @@ import Colors from '@/constants/Colors';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 /**
- * The three tabs. Each is a stack (see the shared layout in
- * `(decks,players,opponents)`), so the bottom bar or the side rail stays
+ * The four tabs. Each is a stack (see the shared layout in
+ * `(decks,players,opponents,events)`), so the bottom bar or the side rail stays
  * while you are inside a deck, a player or the account.
  */
 export default function TabLayout() {
@@ -51,6 +51,15 @@ export default function TabLayout() {
           title: 'Opp. decks',
           tabBarIcon: ({ color }) => (
             <SymbolView name={symbolName('opponentDecks')} tintColor={color} size={26} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="(events)"
+        options={{
+          title: 'Events',
+          tabBarIcon: ({ color }) => (
+            <SymbolView name={symbolName('events')} tintColor={color} size={26} />
           ),
         }}
       />

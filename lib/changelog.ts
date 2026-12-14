@@ -15,9 +15,19 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.5.0',
+    date: '2026-12-14',
+    title: 'Events and a quicker way to log',
+    notes: [
+      'An Events tab groups your matches by tournament, league night or FNM: the record for the day, the decks you played, and everything you faced. Tap one for its matches and breakdowns, or rename it in one go.',
+      'Every deck card has a Log match button, so a result is two taps from the Decks page.',
+      'A new match starts with the event you logged under earlier today, so the rounds of one tournament need no retyping.',
+    ],
+  },
   {
     version: '1.4.0',
     date: '2026-12-14',

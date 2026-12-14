@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { ManaPips } from './ManaPicker';
 import { Text, useTheme } from './Themed';
-import { Tag, pressFeedback } from './ui';
+import { Button, Tag, pressFeedback } from './ui';
 import { useColorScheme } from './useColorScheme';
 
 import { accentFor, initialsFor } from '@/lib/accent';
@@ -12,7 +12,7 @@ import type { DeckSummary } from '@/lib/types';
 import { versionName, versionTitle } from '@/lib/versions';
 
 /** A deck in the Decks grid: identity band, key-card art, name, tags, current-version record. */
-export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => void }) {
+export function DeckCard({ deck, onPress, onLogMatch }: { deck: DeckSummary; onPress: () => void; onLogMatch?: () => void }) {
   const theme = useTheme();
   const accent = accentFor(deck, useColorScheme());
   // The card reports the list you are playing now; all-time numbers live on the deck page.
@@ -92,6 +92,9 @@ export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => 
         <Text muted style={styles.small} numberOfLines={1}>
           {footnote}
         </Text>
+        {onLogMatch ? (
+          <Button title={latest ? 'Log match' : 'Add a version to log matches'} icon="add" variant="secondary" onPress={onLogMatch} style={styles.log} />
+        ) : null}
       </View>
     </Pressable>
   );
@@ -108,6 +111,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
   version: { fontSize: 13, marginTop: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minHeight: 22 },
+  log: { marginTop: 2 },
   foot: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   rate: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5 },
   record: { fontSize: 17, fontWeight: '600' },

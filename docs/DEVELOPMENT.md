@@ -89,7 +89,7 @@ points the tab bar becomes a side rail with shortcuts to backup and sync,
 pages get a title bar, and the deck, version, player and opponent-deck pages
 lay their lists next to their stats. The tab bar or rail stays in place on
 every page except the modal forms: each tab is its own stack (Expo Router
-shared routes, `app/(tabs)/(decks,players,opponents)/`), so a deck opened
+shared routes, `app/(tabs)/(decks,players,opponents,events)/`), so a deck opened
 from Players stays in the Players tab and its back button returns there. The
 installed web app also keeps a guard entry at the bottom of the browser
 history (`lib/backGuard.web.ts`) so the Android back button on the first
@@ -109,12 +109,13 @@ assets/logo/               Logo source (SVG): the five-colour ring around a resu
 public/                    Web template (manifest, icons, service worker registration)
 scripts/build-sw.mjs       Fills %BASE_URL% and writes the offline service worker
 app/                       Expo Router screens (file = route)
-  (tabs)/                  Three tabs, each a stack: (decks), (players), (opponents)
-    (decks,players,opponents)/  One stack layout shared by all three tabs, holding every
+  (tabs)/                  Four tabs, each a stack: (decks), (players), (opponents), (events)
+    (decks,players,opponents,events)/  One stack layout shared by all four tabs, holding every
                            non-modal page so the tab bar / side rail stays while you are in one:
       deck/[deckId]/       Deck overview, matches, analytics, version detail, match detail
       player/[name].tsx    Player analytics
       opponent-deck/[name].tsx  Opponent deck analytics
+      event/[name].tsx     Event record, matches and breakdowns; rename
       account, backup, changelog
   deck/                    Root-level modals: new deck, edit deck, new / edit version,
                            sideboard plans, log match
@@ -141,6 +142,7 @@ lib/deckOptions.ts         Built-in format and archetype choices for the deck fo
 lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
 lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
+lib/events.ts              Groups matches into events by their event text; day spans; today's event prefill (unit tested)
 lib/changelog.ts           Release notes shown on the Version history page; APP_VERSION must match app.json (unit tested)
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
@@ -210,7 +212,7 @@ and, once signed in, in the sync server's database.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, changelog, cloud sync, key-card art, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
+npm test            # node --test on lib/ (analytics, backup, changelog, cloud sync, events, key-card art, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
 npm run check       # all three
 ```
 

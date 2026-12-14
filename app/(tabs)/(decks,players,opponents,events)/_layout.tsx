@@ -6,7 +6,7 @@ import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 /**
- * Each tab is a stack, and this one layout serves all three (the folder name
+ * Each tab is a stack, and this one layout serves all four (the folder name
  * lists the groups). Every sub page (a deck, a player, the account…) exists
  * in every tab, so opening one keeps the tab bar or side rail in place and
  * the back button returns to where you were. The first screen of each tab
@@ -20,6 +20,7 @@ export const unstable_settings = {
   anchor: 'index',
   players: { anchor: 'players' },
   opponents: { anchor: 'opponent-decks' },
+  events: { anchor: 'events' },
 };
 
 export default function TabStackLayout() {
@@ -33,6 +34,7 @@ export default function TabStackLayout() {
       <Stack.Screen name="index" options={{ title: 'Decks', ...first }} />
       <Stack.Screen name="players" options={{ title: 'Players', ...first }} />
       <Stack.Screen name="opponent-decks" options={{ title: 'Opponent decks', ...first }} />
+      <Stack.Screen name="events" options={{ title: 'Events', ...first }} />
       <Stack.Screen name="backup" options={{ title: 'Backup & transfer' }} />
       <Stack.Screen name="account" options={{ title: 'Account' }} />
       <Stack.Screen name="changelog" options={{ title: 'Version history' }} />
@@ -43,6 +45,7 @@ export default function TabStackLayout() {
       <Stack.Screen name="deck/[deckId]/match/[matchId]" options={{ title: 'Match' }} />
       <Stack.Screen name="player/[name]" options={{ title: 'Player' }} />
       <Stack.Screen name="opponent-deck/[name]" options={{ title: 'Opponent deck' }} />
+      <Stack.Screen name="event/[name]" options={{ title: 'Event' }} />
     </Stack>
   );
 }

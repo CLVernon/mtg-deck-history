@@ -365,6 +365,27 @@ export async function listAllMatches(db: SQLiteDatabase): Promise<MatchWithConte
   return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT}${MATCH_ORDER}`);
 }
 
+export async function listMatchesForEvent(db: SQLiteDatabase, event: string): Promise<MatchWithContext[]> {
+  return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.event = ? COLLATE NOCASE${MATCH_ORDER}`, clean(event));
+}
+
+/** Matches played on one day, newest logged first (for the match form's event prefill). */
+export async function listMatchesOn(db: SQLiteDatabase, playedAt: string): Promise<MatchWithContext[]> {
+  return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.played_at = ? ORDER BY m.created_at DESC, m.id DESC`, playedAt);
+}
+
+/** Gives every match of an event a new name; returns how many changed. The rows sync as edits. */
+export async function renameEvent(db: SQLiteDatabase, from: string, to: string): Promise<number> {
+  const result = await db.runAsync(
+    'UPDATE matches SET event = ?, updated_at = ? WHERE event = ? COLLATE NOCASE',
+    clean(to),
+    nowIso(),
+    clean(from)
+  );
+  if (result.changes > 0) emitChange('local');
+  return result.changes;
+}
+
 export async function listMatchesForOpponent(db: SQLiteDatabase, opponentName: string): Promise<MatchWithContext[]> {
   return db.getAllAsync<MatchWithContext>(
     `${MATCH_SELECT} WHERE m.opponent_name = ? COLLATE NOCASE${MATCH_ORDER}`,

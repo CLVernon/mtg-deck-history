@@ -10,13 +10,14 @@ import { APP_VERSION } from '@/lib/changelog';
 import { useSyncStatus } from '@/lib/syncManager';
 import { syncSummary } from '@/lib/syncStatus';
 
-export type NavTab = '(decks)' | '(players)' | '(opponents)';
+export type NavTab = '(decks)' | '(players)' | '(opponents)' | '(events)';
 
-/** The three tab pages, keyed by their route name in `app/(tabs)`. */
+/** The tab pages, keyed by their route group in `app/(tabs)`. */
 export const NAV_PAGES: { tab: NavTab; icon: IconName; label: string; href: Href; match: (path: string) => boolean }[] = [
   { tab: '(decks)', icon: 'decks', label: 'Decks', href: '/', match: (p) => p === '/' || p.startsWith('/deck') },
   { tab: '(players)', icon: 'players', label: 'Players', href: '/players', match: (p) => p.startsWith('/player') },
   { tab: '(opponents)', icon: 'opponentDecks', label: 'Opponent decks', href: '/opponent-decks', match: (p) => p.startsWith('/opponent-deck') },
+  { tab: '(events)', icon: 'events', label: 'Events', href: '/events', match: (p) => p.startsWith('/event') },
 ];
 
 /** Which tab a path belongs to, for highlighting the current page. */

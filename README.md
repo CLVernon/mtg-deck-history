@@ -38,7 +38,8 @@ same.
    such as "RCQ list" and a link to the list on Moxfield (or wherever you
    build decks). The app has no deck builder on purpose; it links to the one
    you already use.
-3. Open the deck and tap **Log match** after each round you play.
+3. Tap **Log match** on the deck's card (or on its page) after each round
+   you play.
 
 That is the whole loop. Everything else is built on those matches.
 
@@ -52,8 +53,8 @@ The app is a web app you can keep on your home screen like any other app.
   **Add to Home Screen**.
 
 It opens full screen with its own icon and keeps working without signal. On a
-phone the three tabs along the bottom switch between Decks, Players and
-Opp. decks, and the menu button (≡) at the top right opens everything else:
+phone the four tabs along the bottom switch between Decks, Players,
+Opp. decks and Events, and the menu button (≡) at the top right opens everything else:
 new deck, backup, account & sync, this guide and the feedback link. On a desktop
 or large tablet it lays itself out for the bigger screen: a navigation rail
 on the left with the same links, deck cards in a grid, and stats beside the
@@ -150,6 +151,12 @@ Tap any match later to edit or delete it.
 - **Opp. decks** tab: your record against each archetype, filterable to a
   single one of your decks, with breakdowns by your deck and version, by
   pilot, and every sideboard plan you have written for it.
+- **Events** tab: every tournament, league night or FNM you logged matches
+  under, most recent first, with the days it ran, the decks you played and
+  your record. Open one for its matches and breakdowns by your deck,
+  opponent and their deck, or rename it (every match moves with it). An
+  event is simply the **Event** name you give a match; when you log a
+  second match on the same day it starts with the same event filled in.
 
 Win rates leave draws out. A match is a win when you won more games than you
 lost.

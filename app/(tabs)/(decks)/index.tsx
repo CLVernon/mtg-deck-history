@@ -47,7 +47,18 @@ export default function DecksScreen() {
       ) : (
         <Grid min={300}>
           {decks?.map((d) => (
-            <DeckCard key={d.id} deck={d} onPress={() => router.push({ pathname: '/deck/[deckId]', params: { deckId: d.id } })} />
+            <DeckCard
+              key={d.id}
+              deck={d}
+              onPress={() => router.push({ pathname: '/deck/[deckId]', params: { deckId: d.id } })}
+              onLogMatch={() =>
+                router.push(
+                  d.latest_version_number === null
+                    ? { pathname: '/deck/[deckId]/version/new', params: { deckId: d.id } }
+                    : { pathname: '/deck/[deckId]/match/new', params: { deckId: d.id } }
+                )
+              }
+            />
           ))}
         </Grid>
       )}

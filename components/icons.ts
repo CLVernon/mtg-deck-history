@@ -21,6 +21,7 @@ export const ICONS = {
   close: { ios: 'xmark', android: 'close' },
   guide: { ios: 'book', android: 'menu_book' },
   history: { ios: 'clock.arrow.circlepath', android: 'history' },
+  events: { ios: 'trophy.fill', android: 'trophy' },
 } satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export function symbolName(icon: IconName) {
