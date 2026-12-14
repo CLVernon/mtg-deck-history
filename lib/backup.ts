@@ -13,6 +13,9 @@ export type BackupDeck = {
   format: string;
   archetype: string;
   notes: string;
+  colors: string;
+  key_card: string;
+  key_card_image: string;
   created_at: string;
   updated_at: string;
 };
@@ -77,7 +80,7 @@ export const BACKUP_FORMAT = 2;
 
 export async function exportBackup(db: SQLiteDatabase): Promise<Backup> {
   const [decks, deck_versions, sideboard_guide_entries, matches, tombstones] = await Promise.all([
-    db.getAllAsync<BackupDeck>('SELECT uid, name, format, archetype, notes, created_at, updated_at FROM decks ORDER BY id'),
+    db.getAllAsync<BackupDeck>('SELECT uid, name, format, archetype, notes, colors, key_card, key_card_image, created_at, updated_at FROM decks ORDER BY id'),
     db.getAllAsync<BackupVersion>(
       `SELECT v.uid, d.uid AS deck_uid, v.version_number, v.minor_number, v.label, v.moxfield_url, v.decklist, v.notes, v.created_at, v.updated_at
        FROM deck_versions v JOIN decks d ON d.id = v.deck_id ORDER BY v.id`
@@ -251,6 +254,9 @@ function parseDeck(raw: unknown, legacy: boolean): BackupDeck {
     format: str(raw, 'format'),
     archetype: str(raw, 'archetype'),
     notes: str(raw, 'notes'),
+    colors: str(raw, 'colors'),
+    key_card: str(raw, 'key_card'),
+    key_card_image: str(raw, 'key_card_image'),
     ...stamps(raw),
   };
 }
@@ -347,13 +353,16 @@ export async function importBackup(db: SQLiteDatabase, backup: Backup): Promise<
     const newDeckIds = new Map<string, number>();
     for (const d of backup.decks) {
       const r = await db.runAsync(
-        'INSERT INTO decks (id, uid, name, format, archetype, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO decks (id, uid, name, format, archetype, notes, colors, key_card, key_card_image, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         deckIds.get(d.uid) ?? null,
         d.uid,
         d.name,
         d.format,
         d.archetype,
         d.notes,
+        d.colors,
+        d.key_card,
+        d.key_card_image,
         d.created_at,
         d.updated_at
       );

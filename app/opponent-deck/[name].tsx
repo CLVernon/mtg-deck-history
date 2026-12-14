@@ -5,15 +5,19 @@ import { StyleSheet, View } from 'react-native';
 import { MatchRow } from '@/components/MatchRow';
 import { PlayDrawCard, RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
 import { Text } from '@/components/Themed';
-import { Card, Chip, ChipRow, EmptyState, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
+import { Card, Chip, ChipRow, EmptyState, ListItem, Loading, Pager, Screen, SectionTitle, Split } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { groupBy, summarize } from '@/lib/analytics';
+import { pageSlice } from '@/lib/paging';
 import { listGuideEntriesForOpponentDeck, listMatchesForOpponentDeck } from '@/lib/repo';
 import { versionName, versionTitle } from '@/lib/versions';
+
+const MATCHES_PER_PAGE = 10;
 
 export default function OpponentDeckScreen() {
   const { name, deck } = useLocalSearchParams<{ name: string; deck?: string }>();
   const router = useRouter();
+  const [page, setPage] = useState(0);
   const [deckId, setDeckId] = useState<number | null>(deck ? Number(deck) : null);
   const { data, loading } = useFocusedQuery(
     async (db) => {
@@ -145,10 +149,11 @@ export default function OpponentDeckScreen() {
               <PlayDrawCard matches={matches} />
               <SectionTitle>Match history</SectionTitle>
               <View style={styles.list}>
-                {matches.map((m) => (
+                {pageSlice(matches, page, MATCHES_PER_PAGE).map((m) => (
                   <MatchRow key={m.id} match={m} mode="opponentDeck" />
                 ))}
               </View>
+              <Pager page={page} total={matches.length} pageSize={MATCHES_PER_PAGE} onChange={setPage} />
               <Text muted style={styles.caption}>
                 Matched on deck name, ignoring case. Keep names consistent to keep stats together.
               </Text>

@@ -3,6 +3,7 @@ import { nextVersionNumber, type VersionKind, type VersionNumber } from './versi
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { emitChange } from './changes';
+import { normalizeIdentity } from './mana';
 import type {
   Deck,
   DeckInput,
@@ -55,12 +56,13 @@ export async function listDecks(db: SQLiteDatabase): Promise<DeckSummary[]> {
       (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id) AS latest_match_count,
       (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_wins > m.game_losses) AS latest_match_wins,
       (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_losses > m.game_wins) AS latest_match_losses,
-      (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_wins = m.game_losses) AS latest_match_draws
+      (SELECT COUNT(*) FROM matches m WHERE m.version_id = lv.id AND m.game_wins = m.game_losses) AS latest_match_draws,
+      (SELECT MAX(m.played_at) FROM matches m WHERE m.deck_id = d.id) AS last_played
     FROM decks d
     LEFT JOIN deck_versions lv ON lv.id = (
       SELECT v.id FROM deck_versions v WHERE v.deck_id = d.id ORDER BY v.version_number DESC, v.minor_number DESC LIMIT 1
     )
-    ORDER BY d.name COLLATE NOCASE ASC
+    ORDER BY last_played IS NULL, last_played DESC, d.name COLLATE NOCASE ASC
   `);
 }
 
@@ -74,12 +76,15 @@ export async function createDeck(db: SQLiteDatabase, input: DeckInput, firstVers
   let deckId = 0;
   await db.withTransactionAsync(async () => {
     const result = await db.runAsync(
-      'INSERT INTO decks (uid, name, format, archetype, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO decks (uid, name, format, archetype, notes, colors, key_card, key_card_image, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       newUid(),
       clean(input.name),
       clean(input.format),
       clean(input.archetype),
       clean(input.notes),
+      normalizeIdentity(input.colors),
+      clean(input.key_card),
+      clean(input.key_card_image),
       now,
       now
     );
@@ -92,11 +97,14 @@ export async function createDeck(db: SQLiteDatabase, input: DeckInput, firstVers
 
 export async function updateDeck(db: SQLiteDatabase, id: number, input: DeckInput): Promise<void> {
   await db.runAsync(
-    'UPDATE decks SET name = ?, format = ?, archetype = ?, notes = ?, updated_at = ? WHERE id = ?',
+    'UPDATE decks SET name = ?, format = ?, archetype = ?, notes = ?, colors = ?, key_card = ?, key_card_image = ?, updated_at = ? WHERE id = ?',
     clean(input.name),
     clean(input.format),
     clean(input.archetype),
     clean(input.notes),
+    normalizeIdentity(input.colors),
+    clean(input.key_card),
+    clean(input.key_card_image),
     nowIso(),
     id
   );

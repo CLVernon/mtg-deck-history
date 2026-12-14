@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
-import { Text } from '@/components/Themed';
+import { ManaPicker } from '@/components/ManaPicker';
+import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Field, SectionTitle } from '@/components/ui';
 import { isValidHttpUrl, normalizeDeckUrl } from '@/lib/links';
+import { normalizeIdentity } from '@/lib/mana';
+import { autocompleteCards, lookupCard } from '@/lib/scryfall';
 import type { DeckInput, DeckSuggestionField, VersionInput } from '@/lib/types';
 
 import { VersionFields, emptyVersionDraft } from './VersionFields';
@@ -27,14 +30,67 @@ export function DeckForm({
   onSubmit: (input: DeckInput, firstVersion: VersionInput | null) => Promise<void>;
   submitLabel: string;
 }) {
+  const theme = useTheme();
   const [name, setName] = useState(initial?.name ?? '');
   const [format, setFormat] = useState(initial?.format ?? '');
   const [archetype, setArchetype] = useState(initial?.archetype ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [colors, setColors] = useState(initial?.colors ?? '');
+  const [keyCard, setKeyCard] = useState(initial?.key_card ?? '');
+  const [keyCardImage, setKeyCardImage] = useState(initial?.key_card_image ?? '');
+  const [cardNames, setCardNames] = useState<string[]>([]);
+  const [lookingUp, setLookingUp] = useState(false);
   const [version, setVersion] = useState<VersionInput>(emptyVersionDraft());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [urlError, setUrlError] = useState<string | undefined>();
+  const colorsTouched = useRef((initial?.colors ?? '') !== '');
+
+  // Card name suggestions from Scryfall while typing; quiet when offline.
+  useEffect(() => {
+    const q = keyCard.trim();
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    const handle = setTimeout(async () => {
+      const names = await autocompleteCards(q, controller.signal);
+      if (!controller.signal.aborted) setCardNames(names);
+    }, 250);
+    return () => {
+      controller.abort();
+      clearTimeout(handle);
+    };
+  }, [keyCard]);
+
+  // Once the name settles, fetch the card's art and, if the identity is still
+  // blank, take the card's colour identity as a starting point.
+  useEffect(() => {
+    const q = keyCard.trim();
+    if (q === '') return;
+    if (q === initial?.key_card && keyCardImage === initial?.key_card_image && keyCardImage !== '') return;
+    const controller = new AbortController();
+    const handle = setTimeout(async () => {
+      setLookingUp(true);
+      const card = await lookupCard(q, controller.signal);
+      if (controller.signal.aborted) return;
+      setLookingUp(false);
+      if (!card) return;
+      setKeyCardImage(card.artCrop);
+      if (card.name.toLowerCase() !== q.toLowerCase()) setKeyCard(card.name);
+      if (!colorsTouched.current) setColors(normalizeIdentity(card.colorIdentity || 'C'));
+    }, 700);
+    return () => {
+      controller.abort();
+      clearTimeout(handle);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyCard]);
+
+  // Clearing the name also clears what was looked up for it.
+  const changeKeyCard = (v: string) => {
+    setKeyCard(v);
+    if (v.trim().length < 2) setCardNames([]);
+    if (v.trim() === '') setKeyCardImage('');
+  };
 
   const submit = async () => {
     if (name.trim() === '') {
@@ -52,7 +108,10 @@ export function DeckForm({
     }
     setSaving(true);
     try {
-      await onSubmit({ name, format, archetype, notes }, firstVersion);
+      await onSubmit(
+        { name, format, archetype, notes, colors, key_card: keyCard.trim(), key_card_image: keyCard.trim() === '' ? '' : keyCardImage },
+        firstVersion
+      );
     } finally {
       setSaving(false);
     }
@@ -90,11 +149,43 @@ export function DeckForm({
           placeholder="Aggro, Control, Combo…"
           autoCapitalize="words"
         />
+        <ManaPicker
+          value={colors}
+          onChange={(next) => {
+            colorsTouched.current = true;
+            setColors(next);
+          }}
+        />
         {showNotes ? (
           <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Goals, what you're testing…" multiline />
         ) : null}
+      </Card>
+
+      <Card title="Key card">
+        <Text muted style={styles.hint}>
+          The card that stands for this deck. Its art becomes the deck picture, and its colours fill in the identity when none
+          is picked yet.
+        </Text>
+        <View style={styles.keyCardRow}>
+          <View style={{ flex: 1 }}>
+            <AutocompleteInput
+              label="Card name"
+              value={keyCard}
+              onChangeText={changeKeyCard}
+              suggestions={cardNames}
+              maxSuggestions={8}
+              placeholder="e.g. Guide of Souls"
+              autoCapitalize="words"
+              hint={lookingUp ? 'Looking up…' : keyCardImage ? 'Art found on Scryfall.' : keyCard.trim() ? 'No art yet; check the name or your connection.' : undefined}
+            />
+          </View>
+          {keyCardImage ? (
+            <Image source={{ uri: keyCardImage }} style={[styles.art, { backgroundColor: theme.cardMuted }]} accessibilityLabel={`${keyCard} art`} />
+          ) : null}
+        </View>
         {withFirstVersion ? null : <Button title={submitLabel} onPress={submit} disabled={saving} />}
       </Card>
+
       {withFirstVersion ? (
         <>
           <SectionTitle>First version</SectionTitle>
@@ -121,4 +212,6 @@ export function DeckForm({
 
 const styles = StyleSheet.create({
   hint: { fontSize: 13 },
+  keyCardRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  art: { width: 96, height: 70, borderRadius: 10, marginTop: 24 },
 });

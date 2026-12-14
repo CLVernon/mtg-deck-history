@@ -11,6 +11,11 @@ export type Deck = Synced & {
   format: string;
   archetype: string;
   notes: string;
+  /** Colour identity as WUBRG letters in that order, 'C' for colourless, '' when not set. */
+  colors: string;
+  /** A card that stands for the deck, and the art-crop image URL looked up for it. */
+  key_card: string;
+  key_card_image: string;
 };
 
 export type DeckSummary = Deck & {
@@ -27,6 +32,8 @@ export type DeckSummary = Deck & {
   latest_match_wins: number;
   latest_match_losses: number;
   latest_match_draws: number;
+  /** Date of the most recent match, or null when none is logged. */
+  last_played: string | null;
 };
 
 export type DeckVersion = Synced & {
@@ -93,7 +100,7 @@ export type MatchWithContext = Match & {
   version_label: string;
 };
 
-export type DeckInput = Pick<Deck, 'name' | 'format' | 'archetype' | 'notes'>;
+export type DeckInput = Pick<Deck, 'name' | 'format' | 'archetype' | 'notes' | 'colors' | 'key_card' | 'key_card_image'>;
 export type VersionInput = Pick<DeckVersion, 'label' | 'moxfield_url' | 'decklist' | 'notes'>;
 export type GuideEntryInput = Pick<SideboardGuideEntry, 'opponent_deck' | 'cards_in' | 'cards_out' | 'notes'>;
 export type MatchInput = Pick<

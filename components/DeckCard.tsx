@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { ManaPips } from './ManaPicker';
 import { Text, useTheme } from './Themed';
 import { Tag, pressFeedback } from './ui';
 import { useColorScheme } from './useColorScheme';
@@ -10,10 +11,10 @@ import { formatRate } from '@/lib/analytics';
 import type { DeckSummary } from '@/lib/types';
 import { versionName, versionTitle } from '@/lib/versions';
 
-/** A deck in the Decks grid: accent band, name, tags, win rate and record. */
+/** A deck in the Decks grid: identity band, key-card art, name, tags, current-version record. */
 export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => void }) {
   const theme = useTheme();
-  const accent = accentFor(deck.name, useColorScheme());
+  const accent = accentFor(deck, useColorScheme());
   // The card reports the list you are playing now; all-time numbers live on the deck page.
   const decided = deck.latest_match_wins + deck.latest_match_losses;
   const rate = decided === 0 ? null : deck.latest_match_wins / decided;
@@ -25,31 +26,39 @@ export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => 
       ? null
       : { version_number: deck.latest_version_number, minor_number: deck.latest_minor_number ?? 0, label: deck.latest_version_label };
   const version = latest ? `Current ${versionTitle(latest)}` : 'No versions yet';
+  const versionLabel = latest ? versionName(latest) : 'match';
   const footnote =
     deck.version_count <= 1
       ? `${deck.version_count} version`
       : deck.match_count > deck.latest_match_count
         ? `All versions: ${deck.match_wins}-${deck.match_losses}${deck.match_draws ? `-${deck.match_draws}` : ''} · ${formatRate(overall)} over ${deck.match_count} matches`
         : `${deck.version_count} versions · every match on ${latest ? versionName(latest) : 'the current one'}`;
-  const versionLabel = latest ? versionName(latest) : 'match';
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       style={(s) => [styles.card, { backgroundColor: theme.card, borderColor: theme.border, boxShadow: theme.shadow }, pressFeedback(s)]}>
-      <LinearGradient colors={[accent.from, accent.to]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.band} />
+      <LinearGradient colors={accent.stops as [string, string, ...string[]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.band} />
       <View style={styles.body}>
         <View style={styles.head}>
-          <View style={[styles.avatar, { backgroundColor: accent.soft }]}>
-            <Text style={[styles.initials, { color: accent.onSoft }]}>{initialsFor(deck.name)}</Text>
-          </View>
+          {deck.key_card_image ? (
+            <Image source={{ uri: deck.key_card_image }} style={[styles.avatar, { backgroundColor: accent.soft }]} accessibilityLabel={deck.key_card} />
+          ) : (
+            <View style={[styles.avatar, { backgroundColor: accent.soft }]}>
+              <Text style={[styles.initials, { color: accent.onSoft }]}>{initialsFor(deck.name)}</Text>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>
-              {deck.name}
-            </Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={1}>
+                {deck.name}
+              </Text>
+              <ManaPips identity={deck.colors} size={14} />
+            </View>
             <Text muted style={styles.version} numberOfLines={1}>
               {version}
+              {deck.last_played ? ` · last played ${deck.last_played}` : ''}
             </Text>
           </View>
         </View>
@@ -91,9 +100,10 @@ const styles = StyleSheet.create({
   band: { height: 6 },
   body: { flex: 1, padding: 16, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  initials: { fontSize: 16, fontWeight: '700' },
-  name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  avatar: { width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  initials: { fontSize: 17, fontWeight: '700' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
   version: { fontSize: 13, marginTop: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minHeight: 22 },
   foot: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },

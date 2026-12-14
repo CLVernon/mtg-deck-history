@@ -8,9 +8,15 @@ Everything is stored on the device; no account or server is required.
 ## What it does
 
 - **Decks** – the top level. Each deck has a name, format and archetype
-  (both offered from a built-in list plus anything you have used before) and
-  notes. The deck list shows each deck's record with its *current* version;
-  the deck page leads with the same and keeps an all-time section below.
+  (both offered from a built-in list plus anything you have used before),
+  a colour identity (W/U/B/R/G pips, or colourless) and a key card. The key
+  card is looked up on Scryfall as you type: its art becomes the deck's
+  picture in the list and the banner on its page, and its colour identity
+  fills in the deck's if you have not picked one. Decks without an identity
+  get a stable colour from their name instead. The deck list is ordered by
+  most recently played and shows each deck's record with its *current*
+  version; the deck page leads with the same and keeps an all-time section
+  below.
 - **Version history** – a deck is created together with its starting list
   (v1). Each later version is a *minor* change (v1 → v1.1 → v1.2, a few card
   swaps) or a *major* one (→ v2, a new build). A version holds a Moxfield (or
@@ -124,6 +130,8 @@ lib/syncStore.ts           Sync settings and last-synced state (token in SecureS
 lib/changes.ts             In-app change events that trigger sync and screen reloads
 lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
+lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
+lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
 lib/matchFilter.ts         Match search and filter rules (unit tested)
@@ -192,7 +200,7 @@ and, if GitHub sync is connected, in the private repository you choose.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, match filter, merge, paging, sideboarding, versions)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, versions)
 npm run check       # all three
 ```
 

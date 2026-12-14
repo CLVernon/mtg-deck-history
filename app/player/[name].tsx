@@ -1,17 +1,21 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MatchRow } from '@/components/MatchRow';
 import { PlayDrawCard, RecentForm, RecordBarList, RecordTiles } from '@/components/Stats';
-import { Card, EmptyState, Loading, Screen, SectionTitle, Split } from '@/components/ui';
+import { Card, EmptyState, Loading, Pager, Screen, SectionTitle, Split } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { groupBy, summarize } from '@/lib/analytics';
+import { pageSlice } from '@/lib/paging';
 import { listMatchesForOpponent } from '@/lib/repo';
+
+const MATCHES_PER_PAGE = 10;
 
 export default function PlayerScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const router = useRouter();
+  const [page, setPage] = useState(0);
   const { data: matches, loading } = useFocusedQuery((db) => listMatchesForOpponent(db, name ?? ''), [name]);
   const record = useMemo(() => summarize(matches ?? []), [matches]);
   const byTheirDeck = useMemo(
@@ -37,10 +41,11 @@ export default function PlayerScreen() {
               <PlayDrawCard matches={matches} />
               <SectionTitle>Match history</SectionTitle>
               <View style={styles.list}>
-                {matches.map((m) => (
+                {pageSlice(matches, page, MATCHES_PER_PAGE).map((m) => (
                   <MatchRow key={m.id} match={m} mode="player" />
                 ))}
               </View>
+              <Pager page={page} total={matches.length} pageSize={MATCHES_PER_PAGE} onChange={setPage} />
             </>
           }
           side={

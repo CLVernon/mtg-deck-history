@@ -133,4 +133,11 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     }
     await db.execAsync('PRAGMA user_version = 6');
   }
+  if (current < 7) {
+    // Colour identity (WUBRG letters, or C for colourless) and a key card with its art.
+    await db.execAsync("ALTER TABLE decks ADD COLUMN colors TEXT NOT NULL DEFAULT ''");
+    await db.execAsync("ALTER TABLE decks ADD COLUMN key_card TEXT NOT NULL DEFAULT ''");
+    await db.execAsync("ALTER TABLE decks ADD COLUMN key_card_image TEXT NOT NULL DEFAULT ''");
+    await db.execAsync('PRAGMA user_version = 7');
+  }
 }
