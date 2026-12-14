@@ -5,7 +5,7 @@ import { Text, useTheme } from './Themed';
 import { Field, useCardLift } from './ui';
 
 type Props = Omit<TextInputProps, 'value' | 'onChangeText'> & {
-  label: string;
+  label?: string;
   value: string;
   onChangeText: (value: string) => void;
   suggestions: string[];

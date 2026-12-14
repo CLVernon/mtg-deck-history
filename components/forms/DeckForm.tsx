@@ -6,8 +6,9 @@ import { ManaPicker } from '@/components/ManaPicker';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Field, SectionTitle } from '@/components/ui';
 import { isValidHttpUrl, normalizeDeckUrl } from '@/lib/links';
+import { useCardNameSuggestions } from '@/hooks/useCardNameSuggestions';
 import { normalizeIdentity } from '@/lib/mana';
-import { autocompleteCards, lookupCard } from '@/lib/scryfall';
+import { lookupCard } from '@/lib/scryfall';
 import type { DeckInput, DeckSuggestionField, VersionInput } from '@/lib/types';
 
 import { VersionFields, emptyVersionDraft } from './VersionFields';
@@ -38,7 +39,6 @@ export function DeckForm({
   const [colors, setColors] = useState(initial?.colors ?? '');
   const [keyCard, setKeyCard] = useState(initial?.key_card ?? '');
   const [keyCardImage, setKeyCardImage] = useState(initial?.key_card_image ?? '');
-  const [cardNames, setCardNames] = useState<string[]>([]);
   const [lookingUp, setLookingUp] = useState(false);
   const [version, setVersion] = useState<VersionInput>(emptyVersionDraft());
   const [saving, setSaving] = useState(false);
@@ -46,20 +46,7 @@ export function DeckForm({
   const [urlError, setUrlError] = useState<string | undefined>();
   const colorsTouched = useRef((initial?.colors ?? '') !== '');
 
-  // Card name suggestions from Scryfall while typing; quiet when offline.
-  useEffect(() => {
-    const q = keyCard.trim();
-    if (q.length < 2) return;
-    const controller = new AbortController();
-    const handle = setTimeout(async () => {
-      const names = await autocompleteCards(q, controller.signal);
-      if (!controller.signal.aborted) setCardNames(names);
-    }, 250);
-    return () => {
-      controller.abort();
-      clearTimeout(handle);
-    };
-  }, [keyCard]);
+  const cardNames = useCardNameSuggestions(keyCard);
 
   // Once the name settles, fetch the card's art and, if the identity is still
   // blank, take the card's colour identity as a starting point.
@@ -88,7 +75,6 @@ export function DeckForm({
   // Clearing the name also clears what was looked up for it.
   const changeKeyCard = (v: string) => {
     setKeyCard(v);
-    if (v.trim().length < 2) setCardNames([]);
     if (v.trim() === '') setKeyCardImage('');
   };
 

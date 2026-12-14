@@ -1,14 +1,16 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
+import { CardListEditor } from '@/components/CardListEditor';
 import { DateField } from '@/components/DateField';
 import { NumberStepper } from '@/components/NumberStepper';
 import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, Field, Grid } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
+import { joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
 import { findGuideEntry, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
 import { summarizePastPlans, type PastPlan } from '@/lib/sideboarding';
 import type { DeckVersion, MatchInput, OpponentDeckHistory, PlayDraw, SideboardGuideEntry } from '@/lib/types';
@@ -50,7 +52,14 @@ export function MatchForm({
   const [losses, setLosses] = useState(initial?.game_losses ?? 0);
   const [draws, setDraws] = useState(initial?.game_draws ?? 0);
   const [playDraw, setPlayDraw] = useState<PlayDraw>(initial?.play_draw ?? '');
-  const [sideboarded, setSideboarded] = useState(initial?.sideboarded ?? '');
+  const [plan, setPlan] = useState(() => splitSideboarded(initial?.sideboarded ?? ''));
+  // Bumped when a plan is copied in, so the card editors reset to the new lines.
+  const [planRevision, setPlanRevision] = useState(0);
+  const copyPlan = (text: string) => {
+    setPlan(splitSideboarded(text));
+    setPlanRevision((n) => n + 1);
+  };
+  const planEmpty = plan.cards_in.trim() === '' && plan.cards_out.trim() === '';
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [gameNotes, setGameNotes] = useState<[string, string, string]>([
     initial?.game1_notes ?? '',
@@ -102,6 +111,7 @@ export function MatchForm({
 
   const outcome = matchOutcome({ game_wins: wins, game_losses: losses, game_draws: draws, played_at: playedAt });
   const currentVersion = versions.find((v) => v.id === versionId);
+  const decklist = useMemo(() => parseDecklist(currentVersion?.decklist ?? ''), [currentVersion?.decklist]);
 
   const submit = async () => {
     if (!isISODate(playedAt)) {
@@ -121,7 +131,7 @@ export function MatchForm({
         game_losses: losses,
         game_draws: draws,
         play_draw: playDraw,
-        sideboarded,
+        sideboarded: joinSideboarded(plan.cards_in, plan.cards_out),
         notes,
         game1_notes: gameNotes[0],
         game2_notes: gameNotes[1],
@@ -239,8 +249,8 @@ export function MatchForm({
                     {guide.notes}
                   </Text>
                 ) : null}
-                {guideText && sideboarded.trim() === '' ? (
-                  <Button title="Use this plan" variant="secondary" onPress={() => setSideboarded(guideText)} />
+                {guideText && planEmpty ? (
+                  <Button title="Use this plan" variant="secondary" onPress={() => copyPlan(guideText)} />
                 ) : null}
               </View>
             ) : opponentDeck.trim() !== '' && currentVersion ? (
@@ -251,34 +261,44 @@ export function MatchForm({
             {pastPlans.length > 0 ? (
               <View style={styles.pastPlans}>
                 <Text style={styles.guideTitle}>Previously sideboarded vs {opponentDeck.trim()}</Text>
-                {pastPlans.slice(0, 4).map((plan) => (
-                  <View key={plan.sideboarded} style={[styles.pastPlan, { borderColor: theme.border }]}>
-                    <Text style={styles.guideBody}>{plan.sideboarded}</Text>
+                {pastPlans.slice(0, 4).map((past) => (
+                  <View key={past.sideboarded} style={[styles.pastPlan, { borderColor: theme.border }]}>
+                    <Text style={styles.guideBody}>{past.sideboarded}</Text>
                     <Text muted style={styles.pastPlanMeta}>
                       {[
-                        `${plan.count} ${plan.count === 1 ? 'match' : 'matches'} (${plan.record})`,
-                        `last ${plan.lastPlayed}`,
-                        plan.sameVersion ? 'this version' : plan.versions.join(', '),
-                        plan.matchesGuide ? 'same as guide' : guideText ? 'differs from guide' : null,
+                        `${past.count} ${past.count === 1 ? 'match' : 'matches'} (${past.record})`,
+                        `last ${past.lastPlayed}`,
+                        past.sameVersion ? 'this version' : past.versions.join(', '),
+                        past.matchesGuide ? 'same as guide' : guideText ? 'differs from guide' : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     </Text>
-                    {sideboarded.trim() === '' ? (
-                      <Button title="Use" variant="secondary" onPress={() => setSideboarded(plan.sideboarded)} />
+                    {planEmpty ? (
+                      <Button title="Use" variant="secondary" onPress={() => copyPlan(past.sideboarded)} />
                     ) : null}
                   </View>
                 ))}
               </View>
             ) : null}
-            <Field
-              label="Sideboarded"
-              value={sideboarded}
-              onChangeText={setSideboarded}
-              placeholder={'+2 Wear // Tear\n-2 Lightning Bolt'}
-              hint="What came in and out. Note if you deviated from the guide."
-              multiline
-              autoCapitalize="none"
+            <CardListEditor
+              key={`in-${planRevision}`}
+              label="Brought in"
+              value={plan.cards_in}
+              onChange={(cards_in) => setPlan((p) => ({ ...p, cards_in }))}
+              sign="+"
+              localNames={[...decklist.sideboard, ...decklist.main]}
+              placeholder="Add from sideboard"
+            />
+            <CardListEditor
+              key={`out-${planRevision}`}
+              label="Took out"
+              value={plan.cards_out}
+              onChange={(cards_out) => setPlan((p) => ({ ...p, cards_out }))}
+              sign="-"
+              localNames={[...decklist.main, ...decklist.sideboard]}
+              placeholder="Add from main deck"
+              hint="What came in and out. Note in the match notes if you deviated from the guide."
             />
           </Card>
 

@@ -364,7 +364,7 @@ export function IconButton({
 }
 
 type FieldProps = TextInputProps & {
-  label: string;
+  label?: string;
   hint?: string;
   error?: string;
 };
@@ -374,9 +374,11 @@ export function Field({ label, hint, error, style, ...inputProps }: FieldProps) 
   const [focused, setFocused] = useState(false);
   return (
     <RNView style={styles.field}>
-      <Text style={styles.fieldLabel} muted>
-        {label}
-      </Text>
+      {label ? (
+        <Text style={styles.fieldLabel} muted>
+          {label}
+        </Text>
+      ) : null}
       <TextInput
         placeholderTextColor={theme.textSecondary}
         {...inputProps}

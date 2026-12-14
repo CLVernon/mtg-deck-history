@@ -1,19 +1,23 @@
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
+import { CardListEditor } from '@/components/CardListEditor';
 import { Button, Card, Field } from '@/components/ui';
+import { parseDecklist } from '@/lib/cardLines';
 import type { GuideEntryInput } from '@/lib/types';
 
 export function GuideEntryForm({
   initial,
   opponentDeckSuggestions,
+  decklist = '',
   onSubmit,
   onDelete,
   submitLabel,
 }: {
   initial?: GuideEntryInput;
   opponentDeckSuggestions: string[];
+  /** This version's decklist, so its own cards are suggested first. */
+  decklist?: string;
   onSubmit: (input: GuideEntryInput) => Promise<void>;
   onDelete?: () => void | Promise<void>;
   submitLabel: string;
@@ -24,6 +28,7 @@ export function GuideEntryForm({
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const deck = useMemo(() => parseDecklist(decklist), [decklist]);
 
   const submit = async () => {
     if (opponentDeck.trim() === '') {
@@ -53,23 +58,22 @@ export function GuideEntryForm({
         autoCapitalize="words"
         autoFocus={!initial}
       />
-      <Field
+      <CardListEditor
         label="Bring in"
         value={cardsIn}
-        onChangeText={setCardsIn}
-        placeholder={'+2 Wear // Tear\n+1 Blood Moon'}
-        multiline
-        autoCapitalize="none"
-        style={styles.cards}
+        onChange={setCardsIn}
+        sign="+"
+        localNames={[...deck.sideboard, ...deck.main]}
+        placeholder="Add from sideboard"
       />
-      <Field
+      <CardListEditor
         label="Take out"
         value={cardsOut}
-        onChangeText={setCardsOut}
-        placeholder={'-2 Lightning Bolt\n-1 Galvanic Discharge'}
-        multiline
-        autoCapitalize="none"
-        style={styles.cards}
+        onChange={setCardsOut}
+        sign="-"
+        localNames={[...deck.main, ...deck.sideboard]}
+        placeholder="Add from main deck"
+        hint={decklist.trim() === '' ? 'Add the decklist to this version and its cards are suggested here first.' : undefined}
       />
       <Field
         label="Plan notes"
@@ -83,7 +87,3 @@ export function GuideEntryForm({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  cards: { minHeight: 72 },
-});

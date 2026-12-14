@@ -38,11 +38,15 @@ app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks
 components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…),
                 Stats.tsx, DeckCard, DeckHero, NavLinks (the one nav list both menus render), SideNav (wide rail),
                 MobileHeader + MobileMenu (phone header and drawer),
-                SyncBanner (floating sync pill), ManaPicker, forms/
+                SyncBanner (floating sync pill), ManaPicker,
+                CardListEditor (card rows with count + Scryfall names), forms/
 hooks/          useFocusedQuery (re-runs a query on focus and on data changes),
-                useBreakpoint (compact < 700 ≤ medium < 1024 ≤ wide)
+                useBreakpoint (compact < 700 ≤ medium < 1024 ≤ wide),
+                useCardNameSuggestions (local names, then Scryfall)
 lib/            Pure logic and data access. repo.ts is the only place SQL
                 reads/writes happen; db.ts holds schema + migrations.
+                cardLines.ts reads/writes "+2 Card" lists and pasted decklists;
+                a match's sideboarding is stored as one such text (in then out).
 constants/      Colors.ts (theme tokens), app.ts (repo/issue URLs)
 public/         Web template (index.html with %BASE_URL% placeholders,
                 manifest, icons, yield.html hand-off page)

@@ -99,9 +99,13 @@ older one if you are playing it.
 ## Sideboard guide
 
 Each version has its own guide: one plan per opponent deck with cards in,
-cards out and notes. Open a version and tap **Add matchup**. The guide shows
-up by itself when you log a match against that deck, and the opponent-deck
-pages list every plan you have written against that archetype.
+cards out and notes. Open a version and tap **Add matchup**. Cards are added
+one row at a time: set the count with the − and + buttons and type the name.
+If the version has a decklist, its own cards are suggested first (sideboard
+cards for **Bring in**, main-deck cards for **Take out**), then any Magic
+card by name from Scryfall. The guide shows up by itself when you log a
+match against that deck, and the opponent-deck pages list every plan you
+have written against that archetype.
 
 ## Logging a match
 
@@ -116,8 +120,9 @@ play:
 - Once the opponent deck is in, the form shows your **sideboard guide** for
   this version and matchup, and how you **sideboarded against that deck
   before** (grouped into distinct plans with their record and whether they
-  match the guide). Each has a **Use** button that fills in the sideboarding
-  field.
+  match the guide). Each has a **Use** button that fills in the **Brought
+  in** and **Took out** lists, which work exactly like the guide's: counts,
+  card names with the deck's own cards and Scryfall suggestions.
 - Count **game wins, losses and draws** with the steppers; the match result
   is worked out from them. Note whether game 1 was **on the play or the
   draw**.
