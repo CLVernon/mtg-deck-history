@@ -171,7 +171,10 @@ browser shows a QR code to scan with the phone that holds it. Once signed
 in, **Add a passkey for this device** saves one locally so you never need
 the phone again. The account screen lists every passkey and can remove one,
 sign the device out (its data stays), or delete the account and everything
-stored for it.
+stored for it. An account can hold 25,000 rows (a deck, a version, a
+sideboard plan or a match is one row each), which is more than a lifetime of
+matches; if it ever fills up, delete what you no longer need on one device
+and use **Replace the account with this device**.
 
 Passkeys work in the web app (Safari, Chrome, Edge or Firefox). The native
 builds cannot create or use one yet.

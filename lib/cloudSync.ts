@@ -126,7 +126,7 @@ export class CloudClient {
   }
 
   // Signed in
-  me(): Promise<{ user: CloudUser; passkeys: CloudPasskey[]; rows: number; seq: number }> {
+  me(): Promise<{ user: CloudUser; passkeys: CloudPasskey[]; rows: number; cap: number; seq: number }> {
     return this.request('GET', '/me');
   }
   sync(body: SyncRequest): Promise<SyncResponse> {
@@ -176,6 +176,8 @@ export class CloudClient {
           ? 'Sign in again with your passkey.'
           : res.status === 404 && this.token
             ? 'Sign out on this device, then sign in to another account or create a new one.'
+            : res.status === 413 && !apiMessage
+              ? 'The account has reached its row limit.'
             : res.status >= 500
               ? 'The sync server had trouble; the next sync will try again.'
               : '';

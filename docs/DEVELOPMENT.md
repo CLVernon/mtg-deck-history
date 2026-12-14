@@ -30,7 +30,15 @@ Two providers share the same merge rules and background controller
   Free-tier budget: a sync that finds nothing new costs one Worker request
   and one index probe; a change costs one row write per row. The client
   debounces edits for 5 s and re-pulls on foreground at most once a minute.
-  A rejected session (401) or deleted account (404) stops the retry loop.
+  A rejected session (401), deleted account (404) or full account (413)
+  stops the retry loop.
+
+  Row cap: `users.row_count` is kept by INSERT/DELETE triggers on `rows`
+  (an upsert that only updates fires neither), so the cap (`MAX_ROWS` var,
+  default 25,000 rows including tombstones) costs one primary-key read.
+  The upsert refuses a new row for a full account but still updates
+  existing ones; a push that ends at the cap answers 413. `/replace` drops
+  tombstones older than 90 days, which is how a full account shrinks.
 
   Hosting your own: in `worker/`, `npx wrangler d1 create`, paste the id
   into `wrangler.toml`, set `ORIGINS` there to where you serve the app,

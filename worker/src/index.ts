@@ -10,13 +10,14 @@
  *   POST /auth/login { challengeId, response }  → { token, user }
  *
  * Signed in (`Authorization: Bearer <token>` from the calls above):
- *   GET    /me                                  → { user, passkeys, rows, seq }
+ *   GET    /me                                  → { user, passkeys, rows, cap, seq }
  *   POST   /sync { device, cursor, push, limit }
  *          Stores `push` (newest `updated_at` wins), then returns rows other
  *          devices wrote after `cursor`: { rows, next, more, accepted }.
  *          One request and one database round trip per sync.
  *   GET    /snapshot                            → every row of the user
  *   POST   /replace { device, rows }            → wipe the user's rows, store these
+ *                                                 (minus tombstones older than 90 days)
  *   POST   /passkeys/options                    → { options, challengeId }
  *   POST   /passkeys { challengeId, response, label? }
  *   DELETE /passkeys/<id>
@@ -45,6 +46,8 @@ export interface Env {
   /** Comma-separated origins the app is served from; passkeys are bound to their hostnames. */
   ORIGINS: string;
   APP_NAME?: string;
+  /** Rows (live and tombstones) one account may hold; default DEFAULT_MAX_ROWS. */
+  MAX_ROWS?: string;
 }
 
 export type SyncRow = {
@@ -55,7 +58,7 @@ export type SyncRow = {
   payload: string;
 };
 
-type User = { id: string; name: string; created_at: string };
+type User = { id: string; name: string; created_at: string; row_count: number };
 type PasskeyRow = {
   id: string;
   user_id: string;
@@ -76,6 +79,14 @@ const DEFAULT_PAGE = 500;
 const MAX_PUSH = 5000;
 const MAX_PAYLOAD = 32 * 1024;
 const MAX_PASSKEYS = 10;
+/**
+ * Rows per account, tombstones included, so one account cannot fill the
+ * database. A match is one row; 25,000 is a long playing career. Deleting
+ * leaves a tombstone, so a full account shrinks through /replace, which
+ * drops tombstones older than TOMBSTONE_KEEP_DAYS.
+ */
+const DEFAULT_MAX_ROWS = 25_000;
+const TOMBSTONE_KEEP_DAYS = 90;
 const MAX_NAME = 60;
 /** Statements per D1 batch; each upsert binds 7 values. */
 const CHUNK = 50;
@@ -86,12 +97,16 @@ const SESSION_DAYS = 365;
  * Newest `updated_at` wins; a deletion also wins a tie. The row's `seq` is
  * the user's next sequence number (one probe of rows_user_seq). The insert
  * is skipped when the user no longer exists, so a stale token cannot
- * recreate a deleted account's data.
+ * recreate a deleted account's data, and when the account is at its row
+ * cap unless the row already exists (an update adds nothing). ?8 is the cap.
  */
 const UPSERT = `
 INSERT INTO rows (user_id, kind, uid, updated_at, deleted, payload, seq, device)
 SELECT ?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(seq), 0) + 1 FROM rows WHERE user_id = ?1), ?7
-WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1)
+WHERE EXISTS (
+  SELECT 1 FROM users WHERE id = ?1
+    AND (row_count < ?8 OR EXISTS (SELECT 1 FROM rows WHERE user_id = ?1 AND kind = ?2 AND uid = ?3))
+)
 ON CONFLICT (user_id, kind, uid) DO UPDATE SET
   updated_at = excluded.updated_at,
   deleted = excluded.deleted,
@@ -153,6 +168,15 @@ export default {
 // ---------------------------------------------------------------------------
 // Origins and sessions
 // ---------------------------------------------------------------------------
+
+function maxRows(env: Env): number {
+  const n = Number(env.MAX_ROWS);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX_ROWS;
+}
+
+function fullMessage(env: Env): string {
+  return `Your account is full: it holds ${maxRows(env).toLocaleString('en-US')} rows, the most one account can keep. Delete decks or matches you no longer need on this device, then use “Replace the account with this device”.`;
+}
 
 function allowedOrigins(env: Env): string[] {
   return (env.ORIGINS ?? '')
@@ -415,15 +439,15 @@ function parseTransports(raw: string): string[] {
 // ---------------------------------------------------------------------------
 
 async function me(env: Env, user: { id: string }): Promise<Response> {
-  const [account, passkeys, counts] = await env.DB.batch([
+  const [account, passkeys, seq] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(user.id),
     env.DB.prepare('SELECT id, label, created_at, last_used_at, backed_up FROM passkeys WHERE user_id = ?1 ORDER BY created_at').bind(user.id),
-    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(seq), 0) AS seq FROM rows WHERE user_id = ?1 AND deleted = 0').bind(user.id),
+    env.DB.prepare(MAX_SEQ).bind(user.id),
   ]);
   const row = (account.results as User[])[0];
   if (!row) throw new HttpError(404, 'That account no longer exists.');
-  const c = (counts.results as { n: number; seq: number }[])[0];
-  return json({ user: row, passkeys: passkeys.results, rows: c?.n ?? 0, seq: c?.seq ?? 0 });
+  const { row_count, ...publicUser } = row;
+  return json({ user: publicUser, passkeys: passkeys.results, rows: row_count, cap: maxRows(env), seq: (seq.results as { seq: number }[])[0]?.seq ?? 0 });
 }
 
 function readRows(value: unknown, max: number): SyncRow[] {
@@ -443,16 +467,26 @@ async function sync(env: Env, user: { id: string }, request: Request): Promise<R
 
   // Writes first, then the read, all in one transaction and one round trip
   // when the push is small. The pull leaves out this device's own rows.
-  const upserts = push.map((r) => env.DB.prepare(UPSERT).bind(user.id, r.kind, r.uid, r.updated_at, r.deleted, r.payload, device));
+  const cap = maxRows(env);
+  const upserts = push.map((r) => env.DB.prepare(UPSERT).bind(user.id, r.kind, r.uid, r.updated_at, r.deleted, r.payload, device, cap));
   const tailStart = upserts.length <= CHUNK ? 0 : upserts.length - (upserts.length % CHUNK || CHUNK);
-  for (let i = 0; i < tailStart; i += CHUNK) await env.DB.batch(upserts.slice(i, i + CHUNK));
+  let skipped = 0;
+  for (let i = 0; i < tailStart; i += CHUNK) {
+    for (const r of await env.DB.batch(upserts.slice(i, i + CHUNK))) if (r.meta.changes === 0) skipped += 1;
+  }
+  const tail = upserts.slice(tailStart);
   const results = await env.DB.batch([
-    ...upserts.slice(tailStart),
+    ...tail,
     env.DB.prepare(PULL).bind(user.id, cursor, device, limit + 1),
     env.DB.prepare(MAX_SEQ).bind(user.id),
-    env.DB.prepare('SELECT 1 AS ok FROM users WHERE id = ?1').bind(user.id),
+    env.DB.prepare('SELECT row_count FROM users WHERE id = ?1').bind(user.id),
   ]);
-  if ((results[results.length - 1].results as unknown[]).length === 0) throw new HttpError(404, 'That account no longer exists.');
+  for (const r of results.slice(0, tail.length)) if (r.meta.changes === 0) skipped += 1;
+  const account = (results[results.length - 1].results as { row_count: number }[])[0];
+  if (!account) throw new HttpError(404, 'That account no longer exists.');
+  // A row the upsert left alone while the account sits at its cap was most likely refused
+  // (it could also just be older than the server's copy): tell the device rather than let it believe the row synced.
+  if (skipped > 0 && account.row_count >= cap) throw new HttpError(413, fullMessage(env));
   const pulled = results[results.length - 3].results as (SyncRow & { seq: number })[];
   const maxSeq = (results[results.length - 2].results as { seq: number }[])[0]?.seq ?? 0;
   const more = pulled.length > limit;
@@ -465,10 +499,13 @@ async function sync(env: Env, user: { id: string }, request: Request): Promise<R
 async function replace(env: Env, user: { id: string }, request: Request): Promise<Response> {
   const body = await readBody<{ device?: unknown; rows?: unknown }>(request);
   const device = typeof body.device === 'string' ? body.device.slice(0, 64) : '';
-  const rows = readRows(body.rows, MAX_PUSH);
+  const keepFrom = new Date(Date.now() - TOMBSTONE_KEEP_DAYS * 86_400_000).toISOString();
+  const rows = readRows(body.rows, MAX_PUSH).filter((r) => r.deleted === 0 || r.updated_at >= keepFrom);
+  const cap = maxRows(env);
+  if (rows.length > cap) throw new HttpError(413, fullMessage(env));
   await env.DB.prepare('DELETE FROM rows WHERE user_id = ?1').bind(user.id).run();
   for (let i = 0; i < rows.length; i += CHUNK) {
-    const statements = rows.slice(i, i + CHUNK).map((r) => env.DB.prepare(UPSERT).bind(user.id, r.kind, r.uid, r.updated_at, r.deleted, r.payload, device));
+    const statements = rows.slice(i, i + CHUNK).map((r) => env.DB.prepare(UPSERT).bind(user.id, r.kind, r.uid, r.updated_at, r.deleted, r.payload, device, cap));
     if (statements.length > 0) await env.DB.batch(statements);
   }
   const seq = await env.DB.prepare(MAX_SEQ).bind(user.id).first<{ seq: number }>();

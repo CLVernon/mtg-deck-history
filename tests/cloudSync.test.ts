@@ -108,6 +108,11 @@ describe('CloudClient', () => {
     assert.equal((calls[0].init.headers as Record<string, string>).Authorization, undefined);
   });
 
+  it('passes a full-account answer through unchanged', async () => {
+    const full = new CloudClient({ url: 'https://sync.example', token: 't' }, fake(() => ({ status: 413, body: { error: 'Your account is full: it holds 25,000 rows.' } }), []));
+    await assert.rejects(full.sync({ device: 'd', cursor: 0, push: [] }), (e: unknown) => e instanceof CloudError && e.status === 413 && e.message === 'Your account is full: it holds 25,000 rows.');
+  });
+
   it('explains an expired session and tolerates non-JSON answers', async () => {
     const expired = new CloudClient({ url: 'https://sync.example', token: 'old' }, fake(() => ({ status: 401, body: { error: 'Your sign-in expired.' } }), []));
     await assert.rejects(expired.me(), (e: unknown) => e instanceof CloudError && e.status === 401 && /expired.*Sign in again/s.test(e.message));

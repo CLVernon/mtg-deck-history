@@ -275,9 +275,9 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       } else {
         failures += 1;
         setStatus({ state: 'error', lastError: e instanceof Error ? e.message : String(e), lastRunAt: new Date().toISOString() });
-        // A rejected session or a deleted account will not fix itself; wait for the user.
-        const signedOut = e instanceof CloudError && (e.status === 401 || e.status === 404);
-        if (!stopped && !signedOut) scheduleRetry();
+        // A rejected session, a deleted account or a full account will not fix itself; wait for the user.
+        const needsUser = e instanceof CloudError && (e.status === 401 || e.status === 404 || e.status === 413);
+        if (!stopped && !needsUser) scheduleRetry();
       }
       return null;
     } finally {

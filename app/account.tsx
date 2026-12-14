@@ -191,13 +191,16 @@ export default function AccountScreen() {
     });
 
   const signedOut = sync.state === 'error' && /sign in again|no longer exists/i.test(sync.lastError ?? '');
+  const full = sync.state === 'error' && /account is full/i.test(sync.lastError ?? '');
   const statusLine =
     sync.state === 'syncing'
       ? 'Syncing…'
       : sync.state === 'error'
         ? signedOut
           ? `Signed out by the server: ${sync.lastError}`
-          : `Last sync failed (retrying automatically): ${sync.lastError}`
+          : full
+            ? `Sync stopped. ${sync.lastError}`
+            : `Last sync failed (retrying automatically): ${sync.lastError}`
         : sync.state === 'offline'
           ? sync.dirty
             ? 'Offline. Changes are queued and sync as soon as you are back online.'
