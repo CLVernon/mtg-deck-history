@@ -142,7 +142,7 @@ export function Grid({
   return (
     <RNView onLayout={onLayout} style={[styles.grid, { marginHorizontal: -gap / 2, rowGap: gap }, style]}>
       {items.map((child, i) => (
-        <RNView key={i} style={{ width: `${100 / columns}%`, paddingHorizontal: gap / 2 }}>
+        <RNView key={i} style={[styles.gridCell, { width: `${100 / columns}%`, paddingHorizontal: gap / 2 }]}>
           {child}
         </RNView>
       ))}
@@ -499,7 +499,8 @@ export const styles = StyleSheet.create({
   pageTitleWide: { fontSize: 32 },
   pageSubtitle: { fontSize: 15 },
   pageActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
+  gridCell: { flexDirection: 'column' },
   split: { flexDirection: 'row', alignItems: 'flex-start' },
   splitMain: { flex: 1, minWidth: 0 },
   card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 10 },

@@ -25,6 +25,12 @@ export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => 
       ? null
       : { version_number: deck.latest_version_number, minor_number: deck.latest_minor_number ?? 0, label: deck.latest_version_label };
   const version = latest ? `Current ${versionTitle(latest)}` : 'No versions yet';
+  const footnote =
+    deck.version_count <= 1
+      ? `${deck.version_count} version`
+      : deck.match_count > deck.latest_match_count
+        ? `All versions: ${deck.match_wins}-${deck.match_losses}${deck.match_draws ? `-${deck.match_draws}` : ''} · ${formatRate(overall)} over ${deck.match_count} matches`
+        : `${deck.version_count} versions · every match on ${latest ? versionName(latest) : 'the current one'}`;
   const versionLabel = latest ? versionName(latest) : 'match';
 
   return (
@@ -47,12 +53,10 @@ export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => 
             </Text>
           </View>
         </View>
-        {deck.format || deck.archetype ? (
-          <View style={styles.tags}>
-            {deck.format ? <Tag label={deck.format} /> : null}
-            {deck.archetype ? <Tag label={deck.archetype} /> : null}
-          </View>
-        ) : null}
+        <View style={styles.tags}>
+          {deck.format ? <Tag label={deck.format} /> : null}
+          {deck.archetype ? <Tag label={deck.archetype} /> : null}
+        </View>
         <View style={styles.foot}>
           <View>
             <Text style={styles.rate}>{formatRate(rate)}</Text>
@@ -73,27 +77,25 @@ export function DeckCard({ deck, onPress }: { deck: DeckSummary; onPress: () => 
         <View style={[styles.track, { backgroundColor: theme.track }]}>
           <View style={[styles.fill, { backgroundColor: accent.from, width: `${pct}%` }]} />
         </View>
-        {deck.version_count > 1 && deck.match_count > deck.latest_match_count ? (
-          <Text muted style={styles.small}>
-            All versions: {deck.match_wins}-{deck.match_losses}
-            {deck.match_draws ? `-${deck.match_draws}` : ''} · {formatRate(overall)} over {deck.match_count} matches
-          </Text>
-        ) : null}
+        {/* Always one line here so cards in a row share a height. */}
+        <Text muted style={styles.small} numberOfLines={1}>
+          {footnote}
+        </Text>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  card: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   band: { height: 6 },
-  body: { padding: 16, gap: 12 },
+  body: { flex: 1, padding: 16, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   initials: { fontSize: 16, fontWeight: '700' },
   name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
   version: { fontSize: 13, marginTop: 1 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minHeight: 22 },
   foot: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   rate: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5 },
   record: { fontSize: 17, fontWeight: '600' },
