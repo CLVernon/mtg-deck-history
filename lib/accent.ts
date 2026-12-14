@@ -57,7 +57,7 @@ const IDENTITY_SOFT: Record<string, { light: [string, string]; dark: [string, st
   B: { light: ['#e6e3ea', '#3b3343'], dark: ['#2c2833', '#cfc8d8'] },
   R: { light: ['#fbe0e0', '#9c2b2b'], dark: ['#45201f', '#f3a3a3'] },
   G: { light: ['#dcf2e3', '#166534'], dark: ['#163b24', '#9bdcb2'] },
-  C: { light: ['#e9ebef', '#4b505a'], dark: ['#2a2e36', '#c4c9d2'] },
+  C: { light: ['#f1e6d7', '#5a3f26'], dark: ['#3a2d20', '#dcc3a3'] },
 };
 
 export function accentForIdentity(identity: string, scheme: 'light' | 'dark'): Accent | null {

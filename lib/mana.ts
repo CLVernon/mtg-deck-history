@@ -21,7 +21,7 @@ export const MANA_HEX: Record<ManaColor | 'C', string> = {
   B: '#4a4352',
   R: '#d64545',
   G: '#2e9c5a',
-  C: '#9aa0ab',
+  C: '#b08a5a',
 };
 
 /** Deeper step of each colour, dark enough for white text on a banner. */
@@ -31,7 +31,7 @@ export const MANA_DEEP: Record<ManaColor | 'C', string> = {
   B: '#2b2633',
   R: '#9c2b2b',
   G: '#1e6b3e',
-  C: '#5b616b',
+  C: '#6b4a2b',
 };
 
 /** Keeps known letters only, de-duplicated and in WUBRG order; 'C' stands alone. */
