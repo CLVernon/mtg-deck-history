@@ -2,18 +2,20 @@ import { Tabs } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
 
 import { symbolName } from '@/components/icons';
-import { MobileHeader } from '@/components/MobileHeader';
 import { SideNav } from '@/components/SideNav';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
+/**
+ * The three tabs. Each is a stack (see the shared layout in
+ * `(decks,players,opponents)`), so the bottom bar or the side rail stays
+ * while you are inside a deck, a player or the account.
+ */
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme];
   const bp = useBreakpoint();
-  const headerShown = useClientOnlyValue(false, true);
 
   return (
     <Tabs
@@ -21,14 +23,12 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: palette.tabIconSelected,
         tabBarInactiveTintColor: palette.tabIconDefault,
-        // Wide screens get the side rail and a page title inside each screen.
-        headerShown: headerShown && !bp.wide,
-        header: (props) => <MobileHeader {...props} />,
+        headerShown: false,
         tabBarPosition: bp.wide ? 'left' : 'bottom',
         tabBarStyle: bp.wide ? undefined : { borderTopColor: palette.border, backgroundColor: palette.rail },
       }}>
       <Tabs.Screen
-        name="index"
+        name="(decks)"
         options={{
           title: 'Decks',
           tabBarIcon: ({ color }) => (
@@ -37,7 +37,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="players"
+        name="(players)"
         options={{
           title: 'Players',
           tabBarIcon: ({ color }) => (
@@ -46,7 +46,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="opponent-decks"
+        name="(opponents)"
         options={{
           title: 'Opp. decks',
           tabBarIcon: ({ color }) => (

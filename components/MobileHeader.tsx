@@ -1,5 +1,4 @@
-import type { BottomTabHeaderProps } from 'expo-router/js-tabs';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,12 +7,19 @@ import { Text, useTheme } from './Themed';
 import { IconButton } from './ui';
 
 /**
- * Header for the tab screens on phones and tablets: the app mark and the
- * page title on the left, the screen's own action (if any) and a menu button
- * on the right. The menu holds everything the wide layout keeps in its side
- * rail. Wide screens hide this header and show the rail instead.
+ * Header for the first screen of each tab on phones and tablets: the app
+ * mark and the page title on the left, the screen's own action (if any) and
+ * a menu button on the right. The menu holds everything the wide layout
+ * keeps in its side rail. Wide screens hide this header and show the rail
+ * instead; sub pages use the stack's own header with a back button.
  */
-export function MobileHeader({ options, route }: BottomTabHeaderProps) {
+/** The parts of a stack header's props this header reads (structurally typed so no navigator package is imported). */
+type HeaderProps = {
+  options: { title?: string; headerRight?: (props: { tintColor?: string; canGoBack: boolean }) => ReactNode };
+  route: { name: string };
+};
+
+export function MobileHeader({ options, route }: HeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);

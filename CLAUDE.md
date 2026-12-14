@@ -42,7 +42,9 @@ User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
 ## Where things live
 
 ```
-app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks
+app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks, each a stack;
+                (tabs)/(decks,players,opponents)/ holds every non-modal sub page (shared routes)
+                so the tab bar / rail stays; modals (new, edit, log match) sit at the root
 components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…),
                 Stats.tsx, DeckCard, DeckHero, NavLinks (the one nav list both menus render), SideNav (wide rail),
                 MobileHeader + MobileMenu (phone header and drawer),
@@ -82,6 +84,9 @@ assets/logo/    SVG sources for every icon
   dashboards), `Grid`, `Split` and `PageHeader` from `components/ui.tsx`
   rather than ad-hoc media logic. Wide screens hide the tab header and show
   the side rail; tab screens render `PageHeader` for their title.
+- **New screens** go in `app/(tabs)/(decks,players,opponents)/` and get a
+  `Stack.Screen` entry in that folder's `_layout.tsx`, unless they are
+  modal forms, which go under `app/deck/` and the root `_layout.tsx`.
 - **Deck accents**: `lib/accent.ts` → colour identity when set, otherwise a
   hash of the name. Banner text is always white, so use the `deep` stops
   behind text.

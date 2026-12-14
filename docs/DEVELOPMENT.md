@@ -87,6 +87,14 @@ with a bottom tab bar. From about 700 points the deck list and the opponent
 and player lists become grids and stat tiles sit four across. From 1024
 points the tab bar becomes a side rail with shortcuts to backup and sync,
 pages get a title bar, and the deck, version, player and opponent-deck pages
+lay their lists next to their stats. The tab bar or rail stays in place on
+every page except the modal forms: each tab is its own stack (Expo Router
+shared routes, `app/(tabs)/(decks,players,opponents)/`), so a deck opened
+from Players stays in the Players tab and its back button returns there. The
+installed web app also keeps a guard entry at the bottom of the browser
+history (`lib/backGuard.web.ts`) so the Android back button on the first
+page leaves the app on screen instead of stepping out to an empty page.
+The deck, version, player and opponent-deck pages
 lay their lists next to their stats; the match form puts sideboarding and
 notes beside the result. Each deck has an accent colour derived from its
 name, used for its card and the banner on its page. The breakpoints live in
@@ -101,12 +109,15 @@ assets/logo/               Logo source (SVG): the five-colour ring around a resu
 public/                    Web template (manifest, icons, service worker registration)
 scripts/build-sw.mjs       Fills %BASE_URL% and writes the offline service worker
 app/                       Expo Router screens (file = route)
-  (tabs)/                  Decks · Players · Opponent decks
-  deck/[deckId]/           Deck overview, edit, matches, analytics
-    version/               New version, version detail, edit, sideboard guide
-    match/                 Log / edit match
-  player/[name].tsx        Player analytics
-  opponent-deck/[name].tsx Opponent deck analytics
+  (tabs)/                  Three tabs, each a stack: (decks), (players), (opponents)
+    (decks,players,opponents)/  One stack layout shared by all three tabs, holding every
+                           non-modal page so the tab bar / side rail stays while you are in one:
+      deck/[deckId]/       Deck overview, matches, analytics, version detail, match detail
+      player/[name].tsx    Player analytics
+      opponent-deck/[name].tsx  Opponent deck analytics
+      account, backup, changelog
+  deck/                    Root-level modals: new deck, edit deck, new / edit version,
+                           sideboard plans, log match
 components/                UI primitives, forms, stats widgets, side rail, deck card and hero
 hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
 hooks/useBreakpoint.ts     Current window size class (compact / medium / wide)

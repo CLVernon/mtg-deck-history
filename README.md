@@ -57,7 +57,9 @@ Opp. decks, and the menu button (≡) at the top right opens everything else:
 new deck, backup, account & sync, this guide and the feedback link. On a desktop
 or large tablet it lays itself out for the bigger screen: a navigation rail
 on the left with the same links, deck cards in a grid, and stats beside the
-lists.
+lists. The tabs or the rail stay with you inside a deck, a player or any
+other page, together with a back button; only the forms (new deck, log
+match and the like) open on their own.
 
 ## Decks
 

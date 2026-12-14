@@ -31,6 +31,8 @@ export const RELEASES: readonly Release[] = [
       'A deck that has a key card but no picture fetches its art the next time the Decks list or the deck page opens.',
       'Home-screen shortcuts pick up the full-size logo.',
       'Version history (this page) lives in the Help section of the menu.',
+      'The tabs along the bottom (or the side rail on a wide screen) stay in place while you are inside a deck, a player, the account or any other page; only the forms open on their own. The back button is still there.',
+      'On Android, pressing the back button on the first page of the installed app no longer leaves an empty screen.',
       'A deck whose colours or key card were missing on one device (saved there by an older version of the app) is repaired by the next sync. Sync everything again from Account & sync if it was already synced.',
     ],
   },

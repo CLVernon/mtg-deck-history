@@ -13,6 +13,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { Button, Loading } from '@/components/ui';
 import Colors from '@/constants/Colors';
 import { DATABASE_NAME, migrateDatabase } from '@/lib/db';
+import { installBackGuard } from '@/lib/backGuard';
 import { isDatabaseLockedError } from '@/lib/instanceLock';
 
 /** Catches errors thrown while the app starts; explains the database-lock case in plain words. */
@@ -52,6 +53,8 @@ export default function RootLayout() {
     }
   }, [loaded]);
 
+  useEffect(() => installBackGuard(), []);
+
   if (!loaded) {
     return null;
   }
@@ -89,15 +92,8 @@ function RootLayoutNav() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="deck/new" options={{ title: 'New deck', presentation: 'modal' }} />
-        <Stack.Screen name="backup" options={{ title: 'Backup & transfer' }} />
-        <Stack.Screen name="account" options={{ title: 'Account' }} />
-        <Stack.Screen name="changelog" options={{ title: 'Version history' }} />
-        <Stack.Screen name="deck/[deckId]/index" options={{ title: 'Deck' }} />
         <Stack.Screen name="deck/[deckId]/edit" options={{ title: 'Edit deck', presentation: 'modal' }} />
-        <Stack.Screen name="deck/[deckId]/analytics" options={{ title: 'Analytics' }} />
-        <Stack.Screen name="deck/[deckId]/matches" options={{ title: 'Matches' }} />
         <Stack.Screen name="deck/[deckId]/version/new" options={{ title: 'New version', presentation: 'modal' }} />
-        <Stack.Screen name="deck/[deckId]/version/[versionId]/index" options={{ title: 'Version' }} />
         <Stack.Screen
           name="deck/[deckId]/version/[versionId]/edit"
           options={{ title: 'Edit version', presentation: 'modal' }}
@@ -111,9 +107,6 @@ function RootLayoutNav() {
           options={{ title: 'Matchup plan', presentation: 'modal' }}
         />
         <Stack.Screen name="deck/[deckId]/match/new" options={{ title: 'Log match', presentation: 'modal' }} />
-        <Stack.Screen name="deck/[deckId]/match/[matchId]" options={{ title: 'Match' }} />
-        <Stack.Screen name="player/[name]" options={{ title: 'Player' }} />
-        <Stack.Screen name="opponent-deck/[name]" options={{ title: 'Opponent deck' }} />
       </Stack>
     </ThemeProvider>
   );
