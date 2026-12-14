@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
+import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
@@ -11,21 +12,23 @@ import { backupContentHash, exportBackup, importBackup, parseBackup, summarizeBa
 import { emitChange } from '@/lib/changes';
 import { confirmAsync } from '@/lib/confirm';
 import { DEFAULT_BRANCH, DEFAULT_PATH, GitHubClient, normalizePath, parseRepoSlug, pushCommitMessage, type GitHubSyncConfig } from '@/lib/githubSync';
-import { deviceLabelFor, pokeSyncController, requestSyncNow, useSyncStatus, type SyncOutcome } from '@/lib/syncManager';
-import { clearSyncConfig, loadSyncConfig, loadSyncMeta, saveSyncConfig, saveSyncMeta } from '@/lib/syncStore';
+import { deviceLabelFor, pokeSyncController, requestSyncNow, useSyncStatus } from '@/lib/syncManager';
+import { describeOutcome, formatWhen } from '@/lib/syncStatus';
+import { clearSyncConfig, loadCloudSyncConfig, loadSyncConfig, loadSyncMeta, saveSyncConfig, saveSyncMeta } from '@/lib/syncStore';
 
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 
 export default function GitHubSyncScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
+  const router = useRouter();
   const sync = useSyncStatus();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data, reload } = useFocusedQuery(async () => {
-    const [config, meta] = await Promise.all([loadSyncConfig(), loadSyncMeta()]);
-    return { config, meta };
+    const [config, meta, cloud] = await Promise.all([loadSyncConfig(), loadSyncMeta(), loadCloudSyncConfig()]);
+    return { config, meta, cloudConnected: cloud !== null };
   });
 
   const run = async (work: () => Promise<string | null>) => {
@@ -52,8 +55,17 @@ export default function GitHubSyncScreen() {
         <SetupForm
           busy={busy}
           error={error}
+          onOther={() => router.replace('/sync')}
           onConnect={(cfg) =>
             run(async () => {
+              if (data.cloudConnected) {
+                const ok = await confirmAsync(
+                  'Switch from Cloudflare sync?',
+                  'Only one sync method can be on at a time. Cloudflare sync is turned off on this device; nothing on the server is deleted.',
+                  'Switch'
+                );
+                if (!ok) return null;
+              }
               const repo = await new GitHubClient(cfg).getRepo();
               if (!repo.isPrivate) {
                 const ok = await confirmAsync(
@@ -207,31 +219,16 @@ export default function GitHubSyncScreen() {
   );
 }
 
-function describeOutcome(o: SyncOutcome): string {
-  switch (o.kind) {
-    case 'nothing':
-      return 'Nothing to sync.';
-    case 'pushed':
-      return `Pushed ${o.matches} ${o.matches === 1 ? 'match' : 'matches'}.`;
-    case 'merged': {
-      const parts = [
-        o.added ? `${o.added} added` : null,
-        o.updated ? `${o.updated} updated` : null,
-        o.deleted ? `${o.deleted} removed` : null,
-      ].filter(Boolean);
-      return `Merged${parts.length ? `: ${parts.join(', ')}` : ''}${o.pushed ? ', pushed' : ''}.`;
-    }
-  }
-}
-
 function SetupForm({
   busy,
   error,
   onConnect,
+  onOther,
 }: {
   busy: boolean;
   error: string | null;
   onConnect: (config: GitHubSyncConfig) => void;
+  onOther: () => void;
 }) {
   const theme = useTheme();
   const [repo, setRepo] = useState('');
@@ -319,13 +316,9 @@ function SetupForm({
           </View>
         ) : null}
       </Card>
+      <Button title="Use a different sync method" variant="ghost" onPress={onOther} />
     </>
   );
-}
-
-function formatWhen(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
 
 const styles = StyleSheet.create({

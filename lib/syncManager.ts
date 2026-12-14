@@ -3,10 +3,11 @@ import { useSyncExternalStore } from 'react';
 
 import { backupContentHash, exportBackup, importBackup, parseBackup, summarizeBackup } from './backup';
 import { emitChange, subscribeChanges } from './changes';
+import { changedSince, CloudClient, CloudError, rowsToBackup, type CloudSyncConfig, type SyncRow } from './cloudSync';
 import { GitHubClient, GitHubError, planSync, pushCommitMessage, retryDelayFor, type GitHubSyncConfig } from './githubSync';
 import { mergeBackups } from './merge';
 import { isNetworkError } from './network';
-import { loadSyncConfig, loadSyncMeta, saveSyncMeta } from './syncStore';
+import { loadActiveSync, loadCloudMeta, loadInstallId, loadLastSyncedAt, loadSyncMeta, saveCloudMeta, saveSyncMeta } from './syncStore';
 
 /**
  * Runs the GitHub sync and exposes its state to the UI. One sync at a time;
@@ -139,6 +140,69 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 1500;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/**
+ * One sync against the app's Cloudflare Worker: pull what other devices
+ * wrote since this device's cursor, merge it in, then push the rows this
+ * device changed since its last push. Retries when the Worker returns 5xx.
+ */
+export async function cloudSyncNow(db: SQLiteDatabase, config: CloudSyncConfig, installId: string): Promise<SyncOutcome> {
+  const client = new CloudClient(config);
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    if (attempt > 0) await sleep(RETRY_DELAY_MS * attempt);
+    try {
+      // Anything written from here on carries a later stamp and is pushed next time.
+      const started = new Date().toISOString();
+      const [meta, exported] = await Promise.all([loadCloudMeta(), exportBackup(db)]);
+      let local = exported;
+      const since = meta.fullPush ? null : meta.pushedUpTo;
+
+      const pulled: SyncRow[] = [];
+      let cursor = meta.cursor;
+      try {
+        for (let more = true; more; ) {
+          const page = await client.pull(cursor, installId);
+          pulled.push(...page.rows);
+          cursor = page.next;
+          more = page.more;
+        }
+      } catch (e) {
+        if (isNetworkError(e)) throw new OfflineError(changedSince(local, since).length > 0, e);
+        throw e;
+      }
+
+      let added = 0;
+      let updated = 0;
+      let deleted = 0;
+      if (pulled.length > 0) {
+        const result = mergeBackups(local, rowsToBackup(pulled));
+        added = result.added;
+        updated = result.updated;
+        deleted = result.deleted;
+        if (result.localChanged) {
+          await importBackup(db, result.merged);
+          emitChange('replaced');
+          local = result.merged;
+        }
+      }
+
+      // Rows we just received are not sent back; the server already has them.
+      const toPush = changedSince(local, since, pulled);
+      if (toPush.length > 0) await client.push(installId, toPush);
+      await saveCloudMeta({ cursor, pushedUpTo: started, fullPush: false, lastSyncedAt: new Date().toISOString() });
+
+      if (pulled.length === 0 && toPush.length === 0) return { kind: 'nothing' };
+      if (pulled.length === 0) return { kind: 'pushed', matches: toPush.filter((r) => r.kind === 'match' && r.deleted === 0).length };
+      return { kind: 'merged', added, updated, deleted, pushed: toPush.length > 0 };
+    } catch (e) {
+      lastError = e;
+      const retryable = e instanceof CloudError && e.status >= 500;
+      if (!retryable) throw e;
+    }
+  }
+  throw lastError;
+}
+
 // ---------------------------------------------------------------------------
 // Background scheduling
 // ---------------------------------------------------------------------------
@@ -183,12 +247,12 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
       queued = true;
       return null;
     }
-    const config = await loadSyncConfig();
-    if (!config) {
+    const active = await loadActiveSync();
+    if (!active) {
       setStatus({ state: 'off' });
       return null;
     }
-    if (!config.autoSync && !force) {
+    if (!active.config.autoSync && !force) {
       setStatus({ state: 'off' });
       return null;
     }
@@ -196,7 +260,10 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
     clearRetry();
     setStatus({ state: 'syncing', lastError: null });
     try {
-      const outcome = await syncNow(db, config, deviceLabel);
+      const outcome =
+        active.provider === 'cloud'
+          ? await cloudSyncNow(db, active.config, await loadInstallId())
+          : await syncNow(db, active.config, deviceLabel);
       failures = 0;
       const now = new Date().toISOString();
       setStatus({ state: 'idle', lastOutcome: outcome, lastRunAt: now, lastSyncedAt: now, dirty: false });
@@ -248,8 +315,8 @@ export function startSyncController(db: SQLiteDatabase, deviceLabel: string): Co
 
   // Initial sync shortly after launch, once the saved last-synced time is known.
   lastForegroundRun = Date.now();
-  void loadSyncMeta()
-    .then((meta) => setStatus({ lastSyncedAt: meta.lastSyncedAt }))
+  void loadLastSyncedAt()
+    .then((lastSyncedAt) => setStatus({ lastSyncedAt }))
     .catch(() => undefined)
     .then(() => run(false));
 

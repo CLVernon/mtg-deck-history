@@ -154,11 +154,20 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
+export type ParseBackupOptions = {
+  /**
+   * Accept a backup that holds only some rows (a sync delta): rows may refer
+   * to decks or versions that are not in the file. Merging drops anything
+   * whose parent is still missing afterwards.
+   */
+  partial?: boolean;
+};
+
 /**
  * Parses and validates backup JSON. Throws an Error with a user-readable
  * message when the content is not a backup from this app.
  */
-export function parseBackup(text: string): Backup {
+export function parseBackup(text: string, options: ParseBackupOptions = {}): Backup {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -187,15 +196,17 @@ export function parseBackup(text: string): Backup {
   const versionUids = new Set(deck_versions.map((v) => v.uid));
   if (deckUids.size !== decks.length) throw new Error('Backup contains duplicate deck ids.');
   if (versionUids.size !== deck_versions.length) throw new Error('Backup contains duplicate version ids.');
-  for (const v of deck_versions) {
-    if (!deckUids.has(v.deck_uid)) throw new Error(`Version ${v.uid} refers to a deck that is not in the backup.`);
-  }
-  for (const g of sideboard_guide_entries) {
-    if (!versionUids.has(g.version_uid)) throw new Error(`Sideboard plan ${g.uid} refers to a version that is not in the backup.`);
-  }
-  for (const m of matches) {
-    if (!deckUids.has(m.deck_uid) || !versionUids.has(m.version_uid)) {
-      throw new Error(`Match ${m.uid} refers to a deck or version that is not in the backup.`);
+  if (!options.partial) {
+    for (const v of deck_versions) {
+      if (!deckUids.has(v.deck_uid)) throw new Error(`Version ${v.uid} refers to a deck that is not in the backup.`);
+    }
+    for (const g of sideboard_guide_entries) {
+      if (!versionUids.has(g.version_uid)) throw new Error(`Sideboard plan ${g.uid} refers to a version that is not in the backup.`);
+    }
+    for (const m of matches) {
+      if (!deckUids.has(m.deck_uid) || !versionUids.has(m.version_uid)) {
+        throw new Error(`Match ${m.uid} refers to a deck or version that is not in the backup.`);
+      }
     }
   }
 

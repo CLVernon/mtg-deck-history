@@ -1,0 +1,16 @@
+{
+  "name": "mtg-deck-history-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "migrate": "wrangler d1 migrations apply mtg-deck-history --remote",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.0.0"
+  }
+}

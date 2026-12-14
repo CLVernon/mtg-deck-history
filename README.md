@@ -151,12 +151,43 @@ lost.
 
 ## Using it on several devices
 
-Sync keeps the same data on your phone, tablet and computer through a private
-GitHub repository that only you can read. Each device pushes its changes a
-few seconds after you make them and picks up the others' changes whenever
-you open the app.
+Sync keeps the same data on your phone, tablet and computer. Each device
+pushes its changes a few seconds after you make them and picks up the
+others' changes whenever you open the app. Open **Sync** from the menu on a
+phone or the rail on a wide screen and pick one of two ways to do it. Only
+one can be on at a time.
 
-Setup, once per device:
+### Cloudflare sync (recommended)
+
+Your own tiny sync server on Cloudflare's free tier: a Worker and a D1
+database that only your devices can reach. Changes travel row by row, so
+syncs are quick and there is no file-size limit. You need a free
+[Cloudflare account](https://dash.cloudflare.com/sign-up) and to deploy the
+Worker once from a terminal:
+
+```bash
+git clone https://github.com/CLVernon/mtg-deck-history
+cd mtg-deck-history/worker
+npm install
+npx wrangler login                                  # opens the browser once
+npx wrangler d1 create mtg-deck-history             # prints a database_id
+#   → paste the id into worker/wrangler.toml (database_id = "…")
+npx wrangler d1 migrations apply mtg-deck-history --remote
+npx wrangler secret put SYNC_TOKEN                  # paste any long random string
+npx wrangler deploy                                 # prints the Worker address
+```
+
+Then in the app, open **Sync → Set up Cloudflare sync**, enter the Worker
+address (something like `mtg-deck-history-sync.you.workers.dev`) and the same
+token, on every device. To change the token later, run `wrangler secret put
+SYNC_TOKEN` again and reconnect each device.
+
+### GitHub sync
+
+Keep everything as one file in a private GitHub repository. Nothing to
+deploy, and the repository history is a log of your data, but every change
+re-uploads the whole file, tokens expire within a year, and the file cannot
+grow past 1 MB.
 
 1. On GitHub, create a **private** repository (empty is fine), for example
    `mtg-deck-data`.
@@ -164,9 +195,10 @@ Setup, once per device:
    Developer settings → Personal access tokens → Fine-grained tokens. Limit
    it to that one repository and give it **Contents: Read and write**. The
    app's sync screen has a button that opens the right page.
-3. In the app, open **GitHub sync** (from the menu on a phone, or the rail
-   on a wide screen), enter the repository and paste the token. The token is
-   stored only on that device.
+3. In the app, open **Sync → Set up GitHub sync**, enter the repository and
+   paste the token. The token is stored only on that device.
+
+### How conflicts are handled
 
 When two devices have both changed things, their data is merged item by item
 rather than one side wiping out the other: new items from both sides are

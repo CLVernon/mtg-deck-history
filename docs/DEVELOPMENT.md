@@ -8,6 +8,24 @@ The app is built with [Expo](https://expo.dev) (React Native + TypeScript),
 [SQLite](https://docs.expo.dev/versions/latest/sdk/sqlite/) database. On the
 web, SQLite runs as WebAssembly on top of the browser's private file system.
 
+## Sync providers
+
+Two providers share the same merge rules and background controller
+(`lib/syncManager.ts`); `lib/syncStore.ts` keeps exactly one connected.
+
+- **Cloudflare** (`lib/cloudSync.ts`, `worker/`): a Worker in front of a D1
+  database with one generic `rows` table (kind, uid, updated_at, deleted,
+  payload JSON, seq, device). A sync pulls rows with `seq` above the device's
+  cursor, written by other devices, merges them with the local database
+  using the rules below, then pushes rows stamped after the device's last
+  push (minus exact copies of what it just pulled). The server applies
+  pushes with last-writer-wins on `updated_at`, tombstones winning ties.
+  After a backup import, or on request, the next sync pushes every row.
+  Deploy with `npm run deploy` in `worker/`; `npm run migrate` applies the
+  D1 migrations; the `SYNC_TOKEN` secret is the only credential.
+- **GitHub** (`lib/githubSync.ts`): the whole backup as one file in a
+  private repository, described next.
+
 ## How merging works
 
 Every deck, version, sideboard plan and match carries a device-independent id
@@ -75,6 +93,8 @@ lib/backup.ts              JSON backup export, validation and import (unit teste
 lib/merge.ts               Row-level merge of two backups (unit tested)
 lib/githubSync.ts          GitHub contents-API client, sync planning and hashing (unit tested)
 components/Overlay.tsx     Screen-level floating layer; autocomplete lists render here, anchored to their field
+lib/cloudSync.ts           Cloudflare Worker client, row/backup conversion, change selection (unit tested)
+worker/                    The Cloudflare Worker and D1 migrations (own package.json, deploy with wrangler)
 lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge + push
 lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
 lib/changes.ts             In-app change events that trigger sync and screen reloads

@@ -11,6 +11,7 @@ import { Button, Card, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { backupFileName, exportBackup, importBackup, parseBackup, summarizeBackup, type BackupSummary } from '@/lib/backup';
 import { emitChange } from '@/lib/changes';
+import { markCloudResync } from '@/lib/syncStore';
 import { confirmAsync } from '@/lib/confirm';
 
 export default function BackupScreen() {
@@ -63,6 +64,7 @@ export default function BackupScreen() {
       const summary = summarizeBackup(backup);
       if (await confirmReplace(summary)) {
         await importBackup(db, backup);
+        await markCloudResync();
         emitChange('replaced');
         setStatus(`Imported ${summary.matches} matches across ${summary.decks} decks.`);
         router.replace('/');
@@ -92,13 +94,13 @@ export default function BackupScreen() {
         move a backup file by hand.
       </Text>
 
-      <SectionTitle>GitHub sync</SectionTitle>
+      <SectionTitle>Sync</SectionTitle>
       <Card>
         <Text muted style={styles.body}>
-          Push your data to a private repository and pull it on any other device. Recommended if you play on more than
-          one device.
+          Keep the same data on every device automatically, through your own Cloudflare Worker or a private GitHub
+          repository. Recommended if you play on more than one device.
         </Text>
-        <Button title="Set up GitHub sync" icon="sync" onPress={() => router.push('/github-sync')} />
+        <Button title="Set up sync" icon="sync" onPress={() => router.push('/sync')} />
       </Card>
 
       <SectionTitle>On this device</SectionTitle>

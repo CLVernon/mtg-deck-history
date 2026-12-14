@@ -37,3 +37,31 @@ export function syncSummary(status: SyncStatusLike, now: number = Date.now()): s
       return status.dirty ? `Changes waiting · ${synced}` : `Connected · ${synced}`;
   }
 }
+
+/** What a sync run did, as the sync manager reports it. */
+export type SyncOutcomeLike =
+  | { kind: 'nothing' }
+  | { kind: 'pushed'; matches: number }
+  | { kind: 'merged'; added: number; updated: number; deleted: number; pushed: boolean };
+
+export function describeOutcome(o: SyncOutcomeLike): string {
+  switch (o.kind) {
+    case 'nothing':
+      return 'Nothing to sync.';
+    case 'pushed':
+      return `Pushed ${o.matches} ${o.matches === 1 ? 'match' : 'matches'}.`;
+    case 'merged': {
+      const parts = [
+        o.added ? `${o.added} added` : null,
+        o.updated ? `${o.updated} updated` : null,
+        o.deleted ? `${o.deleted} removed` : null,
+      ].filter(Boolean);
+      return `Merged${parts.length ? `: ${parts.join(', ')}` : ''}${o.pushed ? ', pushed' : ''}.`;
+    }
+  }
+}
+
+export function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}

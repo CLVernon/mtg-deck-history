@@ -1,0 +1,15 @@
+# Cloudflare Worker + D1 database that the app syncs with (see README "Using it on several devices").
+name = "mtg-deck-history-sync"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mtg-deck-history"
+# Filled in by `npx wrangler d1 create mtg-deck-history` (copy the id it prints here).
+database_id = "2ff8f4f8-a453-4933-944f-f4f71b41738f"
+migrations_dir = "migrations"

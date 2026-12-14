@@ -28,7 +28,7 @@ export function SyncBanner() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={tone.text}
-        onPress={() => router.push('/github-sync')}
+        onPress={() => router.push('/sync')}
         style={[styles.banner, { backgroundColor: tone.bg, borderColor: theme.border, boxShadow: theme.shadow }]}>
         <Text style={[styles.text, { color: tone.fg }]} numberOfLines={2}>
           {tone.text}
@@ -42,7 +42,7 @@ export function SyncBanner() {
 export function useSyncBannerVisible(): boolean {
   const status = useSyncStatus();
   const pathname = usePathname();
-  if (pathname === '/github-sync') return false;
+  if (pathname === '/sync' || pathname === '/github-sync' || pathname === '/cloud-sync') return false;
   if (status.state === 'off' || status.state === 'idle') return false;
   if (status.state === 'offline' && !status.dirty) return false;
   return true;
