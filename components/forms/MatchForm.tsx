@@ -9,9 +9,9 @@ import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, Field } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
-import { findGuideEntry, listSideboardedMatches } from '@/lib/repo';
+import { findGuideEntry, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
 import { summarizePastPlans, type PastPlan } from '@/lib/sideboarding';
-import type { DeckVersion, MatchInput, PlayDraw, SideboardGuideEntry } from '@/lib/types';
+import type { DeckVersion, MatchInput, OpponentDeckHistory, PlayDraw, SideboardGuideEntry } from '@/lib/types';
 import { versionTitle } from '@/lib/versions';
 
 export type MatchSuggestions = {
@@ -52,12 +52,31 @@ export function MatchForm({
   const [playDraw, setPlayDraw] = useState<PlayDraw>(initial?.play_draw ?? '');
   const [sideboarded, setSideboarded] = useState(initial?.sideboarded ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [gameNotes, setGameNotes] = useState<[string, string, string]>([
+    initial?.game1_notes ?? '',
+    initial?.game2_notes ?? '',
+    initial?.game3_notes ?? '',
+  ]);
+  const [opponentHistory, setOpponentHistory] = useState<OpponentDeckHistory[]>([]);
   const [guide, setGuide] = useState<SideboardGuideEntry | null>(null);
   const [pastPlans, setPastPlans] = useState<PastPlan[]>([]);
   const [saving, setSaving] = useState(false);
   const [dateError, setDateError] = useState<string | undefined>();
 
   const deckId = versions[0]?.deck_id ?? 0;
+
+  // What this opponent has played before, so their deck is one tap away.
+  useEffect(() => {
+    let cancelled = false;
+    const handle = setTimeout(async () => {
+      const rows = await listOpponentDeckHistory(db, opponentName);
+      if (!cancelled) setOpponentHistory(rows);
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+  }, [db, opponentName]);
   const guideText = guide ? [guide.cards_in, guide.cards_out].filter((s) => s.trim() !== '').join('\n') : '';
 
   // As the opponent deck is typed, look up the sideboard plan for this version
@@ -104,6 +123,9 @@ export function MatchForm({
         play_draw: playDraw,
         sideboarded,
         notes,
+        game1_notes: gameNotes[0],
+        game2_notes: gameNotes[1],
+        game3_notes: gameNotes[2],
       });
     } finally {
       setSaving(false);
@@ -161,6 +183,26 @@ export function MatchForm({
           placeholder="e.g. Amulet Titan"
           autoCapitalize="words"
         />
+        {opponentHistory.length > 0 ? (
+          <View style={styles.history}>
+            <Text muted style={styles.historyTitle}>
+              {suggestions.opponent_name.find((n) => n.toLowerCase() === opponentName.trim().toLowerCase()) ?? opponentName.trim()} has played
+            </Text>
+            <ChipRow>
+              {opponentHistory.map((h) => (
+                <Chip
+                  key={h.opponent_deck}
+                  label={`${h.opponent_deck} · ${h.matches}× · ${h.wins}-${h.losses}`}
+                  selected={h.opponent_deck.toLowerCase() === opponentDeck.trim().toLowerCase()}
+                  onPress={() => setOpponentDeck(h.opponent_deck)}
+                />
+              ))}
+            </ChipRow>
+            <Text muted style={styles.historyHint}>
+              Your record against them with each deck. Last seen on {opponentHistory[0].opponent_deck}, {opponentHistory[0].last_played}.
+            </Text>
+          </View>
+        ) : null}
       </Card>
 
       <Card>
@@ -233,13 +275,26 @@ export function MatchForm({
           multiline
           autoCapitalize="none"
         />
+      </Card>
+
+      <Card>
+        {gameNotes.map((value, i) => (
+          <Field
+            key={i}
+            label={`Game ${i + 1} notes`}
+            value={value}
+            onChangeText={(v) => setGameNotes((prev) => prev.map((x, j) => (j === i ? v : x)) as [string, string, string])}
+            placeholder={i === 0 ? 'Mulligans, key turns, what decided it…' : i === 1 ? 'After boarding: what changed?' : 'Only if it went to three.'}
+            multiline
+            style={styles.gameNotes}
+          />
+        ))}
         <Field
-          label="Notes"
+          label="Match notes"
           value={notes}
           onChangeText={setNotes}
-          placeholder="How did the games go? What went wrong, what to try next time…"
+          placeholder="Overall takeaways, what to try next time…"
           multiline
-          style={styles.notes}
         />
       </Card>
 
@@ -261,6 +316,9 @@ const styles = StyleSheet.create({
   pastPlans: { gap: 8 },
   pastPlan: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 10, gap: 6 },
   pastPlanMeta: { fontSize: 12 },
-  notes: { minHeight: 120 },
+  gameNotes: { minHeight: 64 },
+  history: { gap: 6 },
+  historyTitle: { fontSize: 13, fontWeight: '500' },
+  historyHint: { fontSize: 12 },
   error: { fontSize: 12 },
 });

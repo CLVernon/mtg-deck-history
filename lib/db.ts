@@ -126,4 +126,11 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync('PRAGMA foreign_keys = ON;');
     await db.execAsync('PRAGMA user_version = 5');
   }
+  if (current < 6) {
+    // Per-game notes; the original notes column stays as general match notes.
+    for (const col of ['game1_notes', 'game2_notes', 'game3_notes']) {
+      await db.execAsync(`ALTER TABLE matches ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+    }
+    await db.execAsync('PRAGMA user_version = 6');
+  }
 }

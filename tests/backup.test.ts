@@ -49,6 +49,13 @@ describe('parseBackup', () => {
     assert.equal(b.deck_versions[0].minor_number, 0);
   });
 
+  it('defaults per-game notes for files written before they existed', () => {
+    const v = valid();
+    const { game1_notes: _g1, game2_notes: _g2, game3_notes: _g3, ...match } = v.matches[0];
+    const b = parseBackup(JSON.stringify({ ...v, matches: [match] }));
+    assert.deepEqual([b.matches[0].game1_notes, b.matches[0].game2_notes, b.matches[0].game3_notes], ['', '', '']);
+  });
+
   it('rejects non-JSON, other apps, and unknown formats', () => {
     assert.throws(() => parseBackup('nope'), /not valid JSON/);
     assert.throws(() => parseBackup(JSON.stringify({ app: 'other' })), /not an MTG Deck History backup/);

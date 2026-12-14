@@ -13,6 +13,7 @@ import type {
   Match,
   MatchInput,
   MatchWithContext,
+  OpponentDeckHistory,
   SideboardGuideEntry,
   SideboardGuideEntryWithContext,
   DeckSuggestionField,
@@ -377,6 +378,24 @@ export async function listSideboardedMatches(
   );
 }
 
+/** Decks an opponent has shown up with, most recently played first, with your record against each. */
+export async function listOpponentDeckHistory(db: SQLiteDatabase, opponentName: string): Promise<OpponentDeckHistory[]> {
+  const needle = clean(opponentName);
+  if (needle === '') return [];
+  return db.getAllAsync<OpponentDeckHistory>(
+    `SELECT opponent_deck,
+       COUNT(*) AS matches,
+       SUM(CASE WHEN game_wins > game_losses THEN 1 ELSE 0 END) AS wins,
+       SUM(CASE WHEN game_losses > game_wins THEN 1 ELSE 0 END) AS losses,
+       MAX(played_at) AS last_played
+     FROM matches
+     WHERE opponent_name = ? COLLATE NOCASE AND opponent_deck <> ''
+     GROUP BY opponent_deck COLLATE NOCASE
+     ORDER BY last_played DESC, matches DESC`,
+    needle
+  );
+}
+
 export async function getMatch(db: SQLiteDatabase, id: number): Promise<MatchWithContext | null> {
   return db.getFirstAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.id = ?`, id);
 }
@@ -385,8 +404,8 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
   const now = nowIso();
   const result = await db.runAsync(
     `INSERT INTO matches
-      (uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, sideboarded, played_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     newUid(),
     deckId,
     input.version_id,
@@ -398,6 +417,9 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
     input.game_draws,
     input.play_draw,
     input.notes.trim(),
+    input.game1_notes.trim(),
+    input.game2_notes.trim(),
+    input.game3_notes.trim(),
     input.sideboarded.trim(),
     input.played_at,
     now,
@@ -411,7 +433,8 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
   await db.runAsync(
     `UPDATE matches SET
       version_id = ?, opponent_name = ?, event = ?, opponent_deck = ?,
-      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, sideboarded = ?, played_at = ?, updated_at = ?
+      game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, game1_notes = ?, game2_notes = ?, game3_notes = ?,
+      sideboarded = ?, played_at = ?, updated_at = ?
      WHERE id = ?`,
     input.version_id,
     clean(input.opponent_name),
@@ -422,6 +445,9 @@ export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchIn
     input.game_draws,
     input.play_draw,
     input.notes.trim(),
+    input.game1_notes.trim(),
+    input.game2_notes.trim(),
+    input.game3_notes.trim(),
     input.sideboarded.trim(),
     input.played_at,
     nowIso(),

@@ -21,8 +21,10 @@ Everything is stored on the device; no account or server is required.
   guide as a starting point.
 - **Match results** – logged against a deck version with date (native date
   picker), opponent name, event, opponent deck, game wins / losses / draws,
-  whether game 1 was on the play or the draw, what was sideboarded, and
-  free-form notes. The form is meant to be open during the match: once the
+  whether game 1 was on the play or the draw, what was sideboarded, notes
+  per game (1, 2 and 3) plus overall match notes. Typing an opponent's name
+  shows the decks they have played before, with your record against each, as
+  one-tap chips. The form is meant to be open during the match: once the
   opponent deck is typed it shows the sideboard guide entry for that version
   and how this deck was sideboarded against that archetype before (grouped
   into distinct plans with their record, last date, version, and whether

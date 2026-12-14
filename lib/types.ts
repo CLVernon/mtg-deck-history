@@ -69,7 +69,11 @@ export type Match = Synced & {
   game_losses: number;
   game_draws: number;
   play_draw: PlayDraw;
+  /** General notes about the match; per-game notes live in game1_notes..game3_notes. */
   notes: string;
+  game1_notes: string;
+  game2_notes: string;
+  game3_notes: string;
   sideboarded: string;
   played_at: string;
 };
@@ -98,9 +102,21 @@ export type MatchInput = Pick<
   | 'game_draws'
   | 'play_draw'
   | 'notes'
+  | 'game1_notes'
+  | 'game2_notes'
+  | 'game3_notes'
   | 'sideboarded'
   | 'played_at'
 >;
+
+/** What one opponent has played before, for the match form. */
+export type OpponentDeckHistory = {
+  opponent_deck: string;
+  matches: number;
+  wins: number;
+  losses: number;
+  last_played: string;
+};
 
 export type SuggestionField = 'opponent_name' | 'event' | 'opponent_deck';
 /** Deck-level fields with autocomplete: previous entries plus the built-in list in lib/deckOptions.ts. */
