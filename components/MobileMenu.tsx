@@ -1,12 +1,12 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Animated, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { symbolName, type IconName } from './icons';
+import { type IconName } from './icons';
+import { NavItem, NavSection } from './NavItems';
 import { Text, useTheme } from './Themed';
-import { IconButton, pressFeedback } from './ui';
+import { IconButton } from './ui';
 
 import { GUIDE_URL, ISSUES_URL } from '@/constants/app';
 import { useSyncStatus } from '@/lib/syncManager';
@@ -76,11 +76,11 @@ export function MobileMenu({ visible, onClose }: { visible: boolean; onClose: ()
           </View>
 
           <ScrollView contentContainerStyle={styles.sections} bounces={false}>
-            <Section title="Pages">
+            <NavSection title="Pages">
               {PAGES.map((page) => {
                 const active = page.match(pathname);
                 return (
-                  <MenuItem
+                  <NavItem
                     key={page.label}
                     icon={page.icon}
                     label={page.label}
@@ -89,65 +89,20 @@ export function MobileMenu({ visible, onClose }: { visible: boolean; onClose: ()
                   />
                 );
               })}
-            </Section>
-            <Section title="Tools">
-              <MenuItem icon="add" label="New deck" onPress={() => go('/deck/new')} />
-              <MenuItem icon="backup" label="Backup & transfer" onPress={() => go('/backup')} />
-              <MenuItem icon="sync" label="GitHub sync" detail={syncSummary(sync)} onPress={() => go('/github-sync')} />
-            </Section>
-            <Section title="Help">
-              <MenuItem icon="guide" label="How to use the app" onPress={() => open(GUIDE_URL)} />
-              <MenuItem icon="feedback" label="Report an issue or suggestion" onPress={() => open(ISSUES_URL)} />
-            </Section>
+            </NavSection>
+            <NavSection title="Tools">
+              <NavItem icon="add" label="New deck" onPress={() => go('/deck/new')} />
+              <NavItem icon="backup" label="Backup & transfer" onPress={() => go('/backup')} />
+              <NavItem icon="sync" label="GitHub sync" detail={syncSummary(sync)} onPress={() => go('/github-sync')} />
+            </NavSection>
+            <NavSection title="Help">
+              <NavItem icon="guide" label="How to use the app" onPress={() => open(GUIDE_URL)} />
+              <NavItem icon="feedback" label="Report an issue or suggestion" onPress={() => open(ISSUES_URL)} />
+            </NavSection>
           </ScrollView>
         </Animated.View>
       </View>
     </Modal>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text muted style={styles.sectionTitle}>
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-function MenuItem({
-  icon,
-  label,
-  detail,
-  active = false,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  detail?: string;
-  active?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  const color = active ? theme.tint : theme.text;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      style={(s) => [styles.item, active && { backgroundColor: theme.tintSoft }, pressFeedback(s)]}>
-      <SymbolView name={symbolName(icon)} tintColor={active ? theme.tint : theme.textSecondary} size={22} />
-      <View style={styles.itemText}>
-        <Text style={[styles.itemLabel, { color }]}>{label}</Text>
-        {detail ? (
-          <Text muted style={styles.itemDetail}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
   );
 }
 
@@ -161,10 +116,4 @@ const styles = StyleSheet.create({
   brandTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
   brandSub: { fontSize: 12 },
   sections: { gap: 18, paddingBottom: 12 },
-  section: { gap: 2 },
-  sectionTitle: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 12, paddingBottom: 6 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12 },
-  itemText: { flex: 1 },
-  itemLabel: { fontSize: 15, fontWeight: '600' },
-  itemDetail: { fontSize: 12, marginTop: 1 },
 });

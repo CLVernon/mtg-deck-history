@@ -36,7 +36,7 @@ User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
 ```
 app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks
 components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…),
-                Stats.tsx, DeckCard, DeckHero, SideNav (wide rail),
+                Stats.tsx, DeckCard, DeckHero, NavItems (shared nav entries), SideNav (wide rail),
                 MobileHeader + MobileMenu (phone header and drawer),
                 SyncBanner (floating sync pill), ManaPicker, forms/
 hooks/          useFocusedQuery (re-runs a query on focus and on data changes),
