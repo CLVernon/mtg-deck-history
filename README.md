@@ -31,6 +31,11 @@ Everything is stored on the device; no account or server is required.
   they match the guide), each with a one-tap "Use" button.
 - **Autocomplete** – event, opponent name and opponent deck fields suggest
   previous entries (most recently used first) so names stay consistent.
+- **Deck overview** – record tiles for the current version and for all
+  versions, recent form, and the version list.
+- **Match search and filters** – free-text search across opponent, deck,
+  event, notes and sideboarding, plus filters by version, result, play/draw,
+  event and opponent deck, with the record of whatever is selected.
 - **Deck analytics** – match and game win rates, recent form, current streak,
   play vs draw, and breakdowns by version, opponent deck, event and opponent.
   Filter to any single version.
@@ -99,6 +104,7 @@ lib/base64.ts              UTF-8 safe base64 for the GitHub API (unit tested)
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
+lib/matchFilter.ts         Match search and filter rules (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
 ```
@@ -143,7 +149,7 @@ and, if GitHub sync is connected, in the private repository you choose.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, merge, sideboarding, versions)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, links, match filter, merge, sideboarding, versions)
 npm run check       # all three
 ```
 

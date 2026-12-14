@@ -9,7 +9,7 @@ import { Button, Card, EmptyState, IconButton, ListItem, Loading, Row, Screen, S
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { summarize } from '@/lib/analytics';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
-import { versionTitle } from '@/lib/versions';
+import { versionName, versionTitle } from '@/lib/versions';
 
 export default function DeckScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -24,6 +24,8 @@ export default function DeckScreen() {
     [id]
   );
   const record = useMemo(() => summarize(data?.matches ?? []), [data]);
+  const latestId = data?.versions[0]?.id;
+  const latestRecord = useMemo(() => summarize((data?.matches ?? []).filter((m) => m.version_id === latestId)), [data, latestId]);
 
   if (loading || !data) return <Loading />;
   const { deck, versions, matches } = data;
@@ -71,7 +73,35 @@ export default function DeckScreen() {
         />
       </Row>
 
-      {matches.length > 0 ? <RecordTiles record={record} /> : null}
+      {matches.length > 0 && hasVersion ? (
+        <>
+          <SectionTitle
+            action={
+              latestRecord.matches > 0 ? (
+                <Button
+                  title="Analytics"
+                  variant="ghost"
+                  onPress={() =>
+                    router.push({ pathname: '/deck/[deckId]/analytics', params: { deckId: id, version: String(latest.id) } })
+                  }
+                />
+              ) : undefined
+            }>
+            Current version · {versionName(latest)}
+          </SectionTitle>
+          {latestRecord.matches > 0 ? (
+            <RecordTiles record={latestRecord} />
+          ) : (
+            <Text muted>No matches logged with {versionName(latest)} yet.</Text>
+          )}
+          {versions.length > 1 ? (
+            <>
+              <SectionTitle>All versions</SectionTitle>
+              <RecordTiles record={record} />
+            </>
+          ) : null}
+        </>
+      ) : null}
       <RecentForm matches={matches} />
 
       <SectionTitle
@@ -117,9 +147,9 @@ export default function DeckScreen() {
 
       <SectionTitle
         action={
-          matches.length > 5 ? (
+          matches.length > 0 ? (
             <Button
-              title="See all"
+              title="Search & filter"
               variant="ghost"
               onPress={() => router.push({ pathname: '/deck/[deckId]/matches', params: { deckId: id } })}
             />
