@@ -28,6 +28,7 @@ import { Text, useTheme } from './Themed';
 
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { columnsFor } from '@/lib/layout';
+import { clampPage, pageCount, pageLabel } from '@/lib/paging';
 
 /** Pressable passes `hovered` on web; the core types only know `pressed`. */
 type PressState = PressableStateCallbackType & { hovered?: boolean };
@@ -178,6 +179,32 @@ export function Split({
     <RNView style={[styles.split, { gap }]}>
       <RNView style={[styles.splitMain, { gap: 20 }]}>{main}</RNView>
       <RNView style={{ width: sideWidth, gap: 20 }}>{side}</RNView>
+    </RNView>
+  );
+}
+
+/** Previous / next controls with a "1–10 of 42" label; hidden when everything fits on one page. */
+export function Pager({
+  page,
+  total,
+  pageSize,
+  onChange,
+}: {
+  page: number;
+  total: number;
+  pageSize: number;
+  onChange: (page: number) => void;
+}) {
+  const pages = pageCount(total, pageSize);
+  if (pages <= 1) return null;
+  const current = clampPage(page, total, pageSize);
+  return (
+    <RNView style={styles.pager}>
+      <Button title="Previous" variant="secondary" disabled={current === 0} onPress={() => onChange(current - 1)} />
+      <Text muted style={styles.pagerLabel}>
+        {pageLabel(current, total, pageSize)}
+      </Text>
+      <Button title="Next" variant="secondary" disabled={current >= pages - 1} onPress={() => onChange(current + 1)} />
     </RNView>
   );
 }
@@ -494,6 +521,8 @@ export const styles = StyleSheet.create({
   screenContent: { paddingBottom: 48, flexGrow: 1 },
   column: { width: '100%', alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  pagerLabel: { fontSize: 13, fontWeight: '500' },
   pageHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, marginBottom: 4 },
   pageTitle: { fontSize: 26, fontWeight: '700', letterSpacing: -0.3 },
   pageTitleWide: { fontSize: 32 },

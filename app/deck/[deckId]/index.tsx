@@ -1,16 +1,19 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DeckHero } from '@/components/DeckHero';
 import { MatchRow } from '@/components/MatchRow';
 import { RecentForm, RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
-import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split, Tag } from '@/components/ui';
+import { Button, Card, EmptyState, IconButton, ListItem, Loading, Pager, Screen, SectionTitle, Split, Tag } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { summarize } from '@/lib/analytics';
+import { pageSlice } from '@/lib/paging';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
 import { versionName, versionTitle } from '@/lib/versions';
+
+const MATCHES_PER_PAGE = 10;
 
 export default function DeckScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -24,6 +27,7 @@ export default function DeckScreen() {
     },
     [id]
   );
+  const [page, setPage] = useState(0);
   const record = useMemo(() => summarize(data?.matches ?? []), [data]);
   const latestId = data?.versions[0]?.id;
   const latestRecord = useMemo(() => summarize((data?.matches ?? []).filter((m) => m.version_id === latestId)), [data, latestId]);
@@ -66,7 +70,7 @@ export default function DeckScreen() {
       </>
     ) : null;
 
-  const recentMatches = (
+  const matchHistory = (
     <>
       <SectionTitle
         action={
@@ -78,18 +82,21 @@ export default function DeckScreen() {
             />
           ) : undefined
         }>
-        Recent matches
+        Match history
       </SectionTitle>
       {matches.length === 0 ? (
         <Text muted style={{ color: theme.textSecondary }}>
           No matches logged yet.
         </Text>
       ) : (
-        <View style={styles.list}>
-          {matches.slice(0, 6).map((m) => (
-            <MatchRow key={m.id} match={m} mode="deck" />
-          ))}
-        </View>
+        <>
+          <View style={styles.list}>
+            {pageSlice(matches, page, MATCHES_PER_PAGE).map((m) => (
+              <MatchRow key={m.id} match={m} mode="deck" />
+            ))}
+          </View>
+          <Pager page={page} total={matches.length} pageSize={MATCHES_PER_PAGE} onChange={setPage} />
+        </>
       )}
     </>
   );
@@ -174,7 +181,7 @@ export default function DeckScreen() {
           <>
             {stats}
             <RecentForm matches={matches} />
-            {recentMatches}
+            {matchHistory}
           </>
         }
         side={hasVersion ? versionList : undefined}

@@ -127,6 +127,7 @@ lib/deckOptions.ts         Built-in format and archetype choices for the deck fo
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)
 lib/matchFilter.ts         Match search and filter rules (unit tested)
+lib/paging.ts              Page maths for the deck page's match history (unit tested)
 lib/network.ts             Tells a lost connection from a server error (unit tested)
 lib/links.ts               Deck link normalisation and text deck-list parsing
 tests/                     Node test runner tests for lib/
@@ -191,7 +192,7 @@ and, if GitHub sync is connected, in the private repository you choose.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, match filter, merge, sideboarding, versions)
+npm test            # node --test on lib/ (analytics, backup, base64, github sync, layout + accents, links, match filter, merge, paging, sideboarding, versions)
 npm run check       # all three
 ```
 
