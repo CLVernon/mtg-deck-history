@@ -10,7 +10,8 @@ import { DatabaseGate } from '@/components/DatabaseGate';
 import { SyncController } from '@/components/SyncController';
 import { Text } from '@/components/Themed';
 import { useColorScheme } from '@/components/useColorScheme';
-import { Button, Loading } from '@/components/ui';
+import { LaunchWatchdog } from '@/components/LaunchWatchdog';
+import { Button } from '@/components/ui';
 import Colors from '@/constants/Colors';
 import { DATABASE_NAME, migrateDatabase } from '@/lib/db';
 import { installBackGuard } from '@/lib/backGuard';
@@ -60,7 +61,7 @@ export default function RootLayout() {
   }
 
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<LaunchWatchdog />}>
       <DatabaseGate>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
           <SyncController />

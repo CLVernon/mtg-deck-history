@@ -218,6 +218,21 @@ after each export that caches the whole app shell. Data lives in that
 browser's storage, so sign in to an account straight away to keep it safe and
 shared with other devices. For a store-style native build use EAS (above).
 
+The worker is cache-first for files and network-first (4 s, then the
+precached shell) for navigations. Each build gets its own cache, named by a
+hash of the file list, and the precached shell is never replaced by a live
+one, so a cache always holds a shell and the hashed files it names. On
+activation the new worker deletes every version cache except its own and
+its predecessor's (recorded at install in a small meta cache): the export is
+split into route chunks plus the SQLite worker and wasm, which a page loads
+lazily, and after a deploy the previous build's files are gone from GitHub
+Pages, so a page still running the old build needs its cache until it
+reloads. Before this, a page could hang on the start-up spinner when a
+lazily loaded file was in neither cache nor server. `LaunchWatchdog` is the
+spinner shown while fonts, the gate and the SQLite provider come up: after
+8 s it offers a reload, and `DatabaseGate` shows any open error instead of
+leaving the spinner running.
+
 The web database can only be open in one place at a time (it holds exclusive
 file handles, and Chrome on Android shares storage between a tab and the
 installed app). The most recently opened tab or window wins: the other one is

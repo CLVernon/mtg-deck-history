@@ -100,7 +100,9 @@ assets/logo/    SVG sources for every icon
   template is `public/index.html`. The SQLite database holds exclusive file
   handles, so only one tab/window may have it open; `DatabaseGate` and
   `lib/instanceLock.web.ts` handle hand-off. Service worker is cache-first
-  for assets and network-first for navigations.
+  for assets and network-first for navigations, keeps the previous build's
+  cache (pages load route chunks and the SQLite worker lazily), and the
+  start-up spinner is `LaunchWatchdog`, which offers a reload after 8 s.
 - **Lint gotchas**: React Compiler rules are on. Do not call setState
   synchronously inside an effect (move it to the event handler); escape
   apostrophes in JSX text.

@@ -271,6 +271,10 @@ needs a connection.
 
 - **Keep names consistent.** Stats group by exact opponent and deck names
   (ignoring case). Use the suggestions rather than retyping.
+- **Stuck on the spinner when opening.** After about eight seconds the
+  app says so and offers a **Reload** button; reloading fixes it. This
+  mostly happened right after an update, and the update is now handled
+  so that it should not recur.
 - **One window at a time.** The web app can be open in only one tab or
   window per browser. If you open a second one, the older one steps aside
   and offers a button to take over. On Android, the installed app and a

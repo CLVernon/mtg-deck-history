@@ -15,9 +15,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.5.1';
+export const APP_VERSION = '1.5.2';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.5.2',
+    date: '2026-12-15',
+    title: 'No more endless spinner',
+    notes: [
+      'Opening the app right after an update could leave it on the loading spinner until you refreshed: the web app now keeps the previous version’s files until the page has reloaded, so an open page never loses the pieces it still needs.',
+      'If start-up does stall, the app says so after a few seconds and offers a Reload button instead of spinning forever.',
+    ],
+  },
   {
     version: '1.5.1',
     date: '2026-12-14',

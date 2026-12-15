@@ -2,8 +2,9 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { LaunchWatchdog } from './LaunchWatchdog';
 import { Text, useTheme } from './Themed';
-import { Button, Loading } from './ui';
+import { Button } from './ui';
 
 import { DATABASE_NAME } from '@/lib/db';
 import { claimInstance, isDatabaseLockedError, YIELD_PAGE } from '@/lib/instanceLock';
@@ -18,9 +19,10 @@ const RETRY_MS = 500;
  * example a browser without Web Locks), explains instead of crashing.
  */
 export function DatabaseGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<'checking' | 'ready' | 'locked' | 'superseded'>(
+  const [state, setState] = useState<'checking' | 'ready' | 'locked' | 'superseded' | 'failed'>(
     Platform.OS === 'web' ? 'checking' : 'ready'
   );
+  const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
   const theme = useTheme();
 
@@ -40,13 +42,26 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
           if (!cancelled) setState('ready');
           return;
         } catch (e) {
-          if (!isDatabaseLockedError(e)) throw e;
+          if (!isDatabaseLockedError(e)) {
+            // Anything else (a worker or script that failed to load, storage refused) must not
+            // leave the spinner running: say what happened and offer a reload.
+            if (!cancelled) {
+              setFailure(e instanceof Error ? e.message : String(e));
+              setState('failed');
+            }
+            return;
+          }
           // The previous instance may still be releasing its file handles.
           await new Promise((r) => setTimeout(r, RETRY_MS));
         }
       }
       if (!cancelled) setState('locked');
-    })();
+    })().catch((e: unknown) => {
+      if (!cancelled) {
+        setFailure(e instanceof Error ? e.message : String(e));
+        setState('failed');
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -54,6 +69,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
   }, [attempt]);
 
   if (state === 'ready') return <>{children}</>;
+  if (state === 'failed') return <LaunchWatchdog message={`Could not open the database: ${failure}`} />;
   if (state === 'locked') {
     return (
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -71,7 +87,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
       </View>
     );
   }
-  return <Loading />;
+  return <LaunchWatchdog />;
 }
 
 const styles = StyleSheet.create({
