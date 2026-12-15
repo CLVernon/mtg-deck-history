@@ -22,7 +22,21 @@
     <main>
       <h1>Now open in another tab or window</h1>
       <p>The app was opened somewhere else, so this one stepped aside. Your data is safe and shared between them.</p>
+      <p id="auto" hidden>This page goes back to the app by itself as soon as the other window closes.</p>
       <a href="%BASE_URL%/">Use it here instead</a>
     </main>
+    <script>
+      // Waits for the database lock (the same name lib/instanceLock.web.ts claims)
+      // to be released by the window that took over, then returns to the app.
+      // A plain request queues behind the holder without stealing from it; the
+      // app page steals it back the moment it loads.
+      (function () {
+        if (!navigator.locks) return;
+        document.getElementById('auto').hidden = false;
+        navigator.locks.request('mtg-deck-history-database', function () {
+          window.location.replace('%BASE_URL%/');
+        });
+      })();
+    </script>
   </body>
 </html>

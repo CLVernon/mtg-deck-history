@@ -276,9 +276,10 @@ needs a connection.
   mostly happened right after an update, and the update is now handled
   so that it should not recur.
 - **One window at a time.** The web app can be open in only one tab or
-  window per browser. If you open a second one, the older one steps aside
-  and offers a button to take over. On Android, the installed app and a
-  Chrome tab share the same storage, so the same rule applies.
+  window per browser. If you open a second one, the older one steps aside,
+  offers a button to take over, and comes back by itself once the newer
+  one is closed. On Android, the installed app and a Chrome tab share the
+  same storage, so the same rule applies.
 - **On iPhone, the home-screen app has its own data**, separate from the
   Safari tab you installed it from. Sign in (or enter the link code) inside
   the installed app, not only in Safari, and it fills up from your account.

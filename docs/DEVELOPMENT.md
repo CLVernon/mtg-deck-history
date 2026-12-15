@@ -237,7 +237,9 @@ The web database can only be open in one place at a time (it holds exclusive
 file handles, and Chrome on Android shares storage between a tab and the
 installed app). The most recently opened tab or window wins: the other one is
 sent to a small hand-off page with a button to take it back, so you never see
-a raw "no modification allowed" error.
+a raw "no modification allowed" error. The hand-off page also queues a plain
+(non-stealing) request for the same Web Lock, so it returns to the app on
+its own when the winning window closes and releases it.
 
 ### GitHub Pages
 

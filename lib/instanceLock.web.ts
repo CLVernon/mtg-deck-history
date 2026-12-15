@@ -10,6 +10,7 @@
  * the file handles.
  */
 export const YIELD_PAGE = 'yield.html';
+/** Also hard-coded in public/yield.html, which waits for it to come free and returns to the app. */
 const LOCK_NAME = 'mtg-deck-history-database';
 
 export function isDatabaseLockedError(e: unknown): boolean {
