@@ -33,9 +33,28 @@
       (function () {
         if (!navigator.locks) return;
         document.getElementById('auto').hidden = false;
-        navigator.locks.request('mtg-deck-history-database', function () {
-          window.location.replace('%BASE_URL%/');
-        });
+        function waitForTurn() {
+          var stolen = false;
+          navigator.locks
+            .request('mtg-deck-history-database', function () {
+              // Hold the lock a moment before going back: a window that is only reloading claims
+              // it again within that time, which steals this one, and then this page stays put.
+              return new Promise(function (resolve) {
+                setTimeout(resolve, 1500);
+              }).then(function () {
+                if (stolen) return;
+                window.location.replace('%BASE_URL%/');
+                return new Promise(function () {});
+              });
+            })
+            .catch(function (e) {
+              if (e && e.name === 'AbortError') {
+                stolen = true;
+                waitForTurn();
+              }
+            });
+        }
+        waitForTurn();
       })();
     </script>
   </body>

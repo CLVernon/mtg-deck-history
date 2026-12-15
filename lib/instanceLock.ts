@@ -4,9 +4,6 @@
  */
 export const YIELD_PAGE = 'yield.html';
 
-export function isDatabaseLockedError(e: unknown): boolean {
-  const message = e instanceof Error ? e.message : String(e);
-  return /NoModificationAllowedError|access handle|database is locked|SQLITE_BUSY/i.test(message);
-}
+export { isDatabaseLockedError } from './lockError';
 
 export async function claimInstance(_onSuperseded: () => void): Promise<void> {}

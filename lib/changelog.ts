@@ -26,6 +26,7 @@ export const RELEASES: readonly Release[] = [
       'Opening the app right after an update could leave it on the loading spinner until you refreshed: the web app now keeps the previous version’s files until the page has reloaded, so an open page never loses the pieces it still needs.',
       'If start-up does stall, the app says so after a few seconds and offers a Reload button instead of spinning forever.',
       'A tab that stepped aside for a newer window now returns to the app by itself when that window closes.',
+      'Taking the app over from another tab waits for that tab to let go of the database instead of failing with “no modification allowed”.',
     ],
   },
   {

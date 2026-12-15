@@ -13,10 +13,7 @@ export const YIELD_PAGE = 'yield.html';
 /** Also hard-coded in public/yield.html, which waits for it to come free and returns to the app. */
 const LOCK_NAME = 'mtg-deck-history-database';
 
-export function isDatabaseLockedError(e: unknown): boolean {
-  const message = e instanceof Error ? e.message : String(e);
-  return /NoModificationAllowedError|access handle|database is locked|SQLITE_BUSY/i.test(message);
-}
+export { isDatabaseLockedError } from './lockError';
 
 export async function claimInstance(onSuperseded: () => void): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.locks) return;

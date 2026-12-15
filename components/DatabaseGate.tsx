@@ -9,7 +9,8 @@ import { Button } from './ui';
 import { DATABASE_NAME } from '@/lib/db';
 import { claimInstance, isDatabaseLockedError, YIELD_PAGE } from '@/lib/instanceLock';
 
-const OPEN_ATTEMPTS = 6;
+// Up to 6 s for the previous instance to reach the hand-off page and let go of the file.
+const OPEN_ATTEMPTS = 12;
 const RETRY_MS = 500;
 
 /**
