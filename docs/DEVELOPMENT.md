@@ -178,7 +178,7 @@ lib/deckOptions.ts         Built-in format and archetype choices for the deck fo
 lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
 lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
-lib/events.ts              Groups matches into events by event text + day played ("Name - Date"; names containing "Casual" by text alone); day formatting; today's event prefill (unit tested)
+lib/events.ts              Events by id: `event_uid` on each match (legacy rows: name + day, casual by name), grouping, which event a new match joins, day formatting (unit tested)
 lib/changelog.ts           Release notes shown on the Version history page; APP_VERSION must match app.json (unit tested)
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)

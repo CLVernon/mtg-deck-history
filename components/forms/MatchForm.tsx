@@ -12,15 +12,19 @@ import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, Field, Grid } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
 import { joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
-import { findGuideEntry, listGuideEntriesForDeck, listNotedMatches, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
+import { describeDays, eventIdOf, groupEvents, newEventId, resolveEvent, shiftDay, type EventSummary } from '@/lib/events';
+import { findGuideEntry, listGuideEntriesForDeck, listMatchesAround, listNotedMatches, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
 import { matchupNotes, similarGuides, summarizePastPlans, type MatchupNote, type PastPlan } from '@/lib/sideboarding';
-import type { DeckVersion, MatchInput, OpponentDeckHistory, PlayDraw, SideboardGuideEntry, SideboardGuideEntryWithContext } from '@/lib/types';
+import type { DeckVersion, MatchInput, MatchWithContext, OpponentDeckHistory, PlayDraw, SideboardGuideEntry, SideboardGuideEntryWithContext } from '@/lib/types';
 import { versionName, versionTitle } from '@/lib/versions';
 
 /** Where an opponent's Magic Online results can be looked up by their MTGO name. */
 export function mtgoPlayerUrl(name: string): string {
   return `https://www.mtggoldfish.com/player/${encodeURIComponent(name.trim())}`;
 }
+
+/** How many days either side of the match's date the form offers events to continue (a two-day tournament needs yesterday's). */
+const EVENT_WINDOW_DAYS = 7;
 
 export type MatchSuggestions = {
   opponent_name: string[];
@@ -32,6 +36,7 @@ export function MatchForm({
   versions,
   initial,
   defaultEvent = '',
+  today,
   excludeMatchId = 0,
   suggestions,
   onSubmit,
@@ -43,6 +48,8 @@ export function MatchForm({
   initial?: MatchInput;
   /** For a new match: the event to start with (the one used earlier today). */
   defaultEvent?: string;
+  /** Today's date, for "today" / "yesterday" on the event chips. */
+  today: string;
   /** When editing: the match itself, so it is not offered as a previous plan. */
   excludeMatchId?: number;
   suggestions: MatchSuggestions;
@@ -55,6 +62,29 @@ export function MatchForm({
   const [versionId, setVersionId] = useState<number>(initial?.version_id ?? versions[0]?.id ?? 0);
   const [playedAt, setPlayedAt] = useState(initial?.played_at ?? todayISODate());
   const [event, setEvent] = useState(initial?.event ?? defaultEvent);
+  // Which event the match belongs to: an id the user picked, 'new' to start one, or null to
+  // follow the name and date (same name on the same day continues that event).
+  const initialEventId = initial && initial.event.trim() !== '' ? eventIdOf({ event: initial.event, event_uid: initial.event_uid, played_at: initial.played_at }) : null;
+  const [eventChoice, setEventChoice] = useState<string | null>(initialEventId);
+  // Events played within a week of the match's date (plus casual ones), offered to continue.
+  const [recentEvents, setRecentEvents] = useState<EventSummary<MatchWithContext>[]>([]);
+  useEffect(() => {
+    if (!isISODate(playedAt)) return;
+    let cancelled = false;
+    const handle = setTimeout(async () => {
+      const rows = await listMatchesAround(db, shiftDay(playedAt, -EVENT_WINDOW_DAYS), shiftDay(playedAt, EVENT_WINDOW_DAYS));
+      if (!cancelled) setRecentEvents(groupEvents(rows));
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+  }, [db, playedAt]);
+  const continuing = useMemo(() => {
+    if (event.trim() === '' || eventChoice === 'new') return null;
+    if (eventChoice !== null) return recentEvents.find((e) => e.id === eventChoice) ?? { id: eventChoice, name: event, record: null };
+    return resolveEvent(recentEvents, event, playedAt);
+  }, [event, eventChoice, recentEvents, playedAt]);
   const [opponentName, setOpponentName] = useState(initial?.opponent_name ?? '');
   const [opponentDeck, setOpponentDeck] = useState(initial?.opponent_deck ?? '');
   const [wins, setWins] = useState(initial?.game_wins ?? 0);
@@ -148,6 +178,7 @@ export function MatchForm({
         version_id: versionId,
         played_at: playedAt,
         event,
+        event_uid: event.trim() === '' ? '' : (continuing?.id ?? newEventId()),
         opponent_name: opponentName,
         opponent_deck: opponentDeck,
         game_wins: wins,
@@ -198,11 +229,41 @@ export function MatchForm({
             <AutocompleteInput
               label="Event"
               value={event}
-              onChangeText={setEvent}
+              onChangeText={(v) => {
+                setEvent(v);
+                setEventChoice(null);
+              }}
               suggestions={suggestions.event}
               placeholder="FNM, RCQ, Modern Challenge…"
               autoCapitalize="words"
             />
+            {recentEvents.length > 0 || event.trim() !== '' ? (
+              <View style={styles.eventPicker}>
+                <ChipRow>
+                  {recentEvents.map((e) => (
+                    <Chip
+                      key={e.id}
+                      label={`${e.label} · ${describeDays(e.first, e.last, today)}`}
+                      selected={continuing?.id === e.id}
+                      onPress={() => {
+                        setEvent(e.name);
+                        setEventChoice(e.id);
+                      }}
+                    />
+                  ))}
+                  {event.trim() !== '' ? <Chip label="New event" selected={continuing === null} onPress={() => setEventChoice('new')} /> : null}
+                </ChipRow>
+                {event.trim() !== '' ? (
+                  <Text muted style={styles.eventHint} accessibilityLiveRegion="polite">
+                    {continuing
+                      ? continuing.id === initialEventId || !continuing.record
+                        ? `Stays in ${continuing.name}`
+                        : `Continues ${continuing.name} (${continuing.record.matches} ${continuing.record.matches === 1 ? 'match' : 'matches'} so far)`
+                      : 'Starts a new event. Tap one above to add this match to it instead.'}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <AutocompleteInput
               label="Opponent"
               value={opponentName}
@@ -388,6 +449,8 @@ export function MatchForm({
 
 const styles = StyleSheet.create({
   column: { gap: 16 },
+  eventPicker: { gap: 6, marginTop: -6 },
+  eventHint: { fontSize: 12 },
   label: { fontSize: 13, fontWeight: '500' },
   cardTitle: { fontSize: 15, fontWeight: '600' },
   resultHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

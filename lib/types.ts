@@ -76,6 +76,8 @@ export type Match = Synced & {
   version_id: number;
   opponent_name: string;
   event: string;
+  /** Id of the event this match belongs to ('' when it has no event; see lib/events.ts). */
+  event_uid: string;
   opponent_deck: string;
   game_wins: number;
   game_losses: number;
@@ -108,6 +110,7 @@ export type MatchInput = Pick<
   | 'version_id'
   | 'opponent_name'
   | 'event'
+  | 'event_uid'
   | 'opponent_deck'
   | 'game_wins'
   | 'game_losses'

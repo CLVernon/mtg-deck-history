@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { legacyEventId } from './events';
 
 export const DATABASE_NAME = 'mtg-deck-history.db';
 
@@ -145,5 +146,18 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     // forward-only) but nothing reads or writes it.
     await db.execAsync('ALTER TABLE matches ADD COLUMN mtgo INTEGER NOT NULL DEFAULT 0');
     await db.execAsync('PRAGMA user_version = 8');
+  }
+  if (current < 9) {
+    // Events get an identity of their own: the id of the event a match belongs to. Existing matches are
+    // keyed the way they were grouped before (name + day, casual play by name), deterministically, so
+    // every device derives the same ids without pushing a change.
+    await db.execAsync("ALTER TABLE matches ADD COLUMN event_uid TEXT NOT NULL DEFAULT ''");
+    const rows = await db.getAllAsync<{ id: number; event: string; played_at: string }>(
+      "SELECT id, event, played_at FROM matches WHERE trim(event) <> ''"
+    );
+    for (const r of rows) {
+      await db.runAsync('UPDATE matches SET event_uid = ? WHERE id = ?', legacyEventId(r.event, r.played_at), r.id);
+    }
+    await db.execAsync('PRAGMA user_version = 9');
   }
 }

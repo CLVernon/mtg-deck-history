@@ -18,6 +18,7 @@ export const valid = (): Backup => ({
       version_uid: 'v1',
       opponent_name: 'Alice',
       event: 'FNM',
+      event_uid: 'e1',
       opponent_deck: 'Amulet Titan',
       game_wins: 2,
       game_losses: 1,

@@ -45,7 +45,7 @@ export default function TabStackLayout() {
       <Stack.Screen name="deck/[deckId]/match/[matchId]" options={{ title: 'Match' }} />
       <Stack.Screen name="player/[name]" options={{ title: 'Player' }} />
       <Stack.Screen name="opponent-deck/[name]" options={{ title: 'Opponent deck' }} />
-      <Stack.Screen name="event/[name]" options={{ title: 'Event' }} />
+      <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
     </Stack>
   );
 }

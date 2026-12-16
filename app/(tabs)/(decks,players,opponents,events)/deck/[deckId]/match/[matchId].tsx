@@ -4,6 +4,7 @@ import { MatchForm } from '@/components/forms/MatchForm';
 import { EmptyState, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { confirmAsync } from '@/lib/confirm';
+import { todayISODate } from '@/lib/analytics';
 import { deleteMatch, getMatch, listSuggestions, listVersions, updateMatch } from '@/lib/repo';
 
 export default function EditMatchScreen() {
@@ -21,7 +22,7 @@ export default function EditMatchScreen() {
         listSuggestions(db, 'event'),
         listSuggestions(db, 'opponent_deck'),
       ]);
-      return { match, versions, suggestions: { opponent_name, event, opponent_deck } };
+      return { match, versions, suggestions: { opponent_name, event, opponent_deck }, today: todayISODate() };
     },
     [id, mid]
   );
@@ -37,6 +38,7 @@ export default function EditMatchScreen() {
         key={match.id}
         versions={data.versions}
         initial={match}
+        today={data.today}
         excludeMatchId={match.id}
         suggestions={data.suggestions}
         submitLabel="Save changes"

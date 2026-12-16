@@ -22,6 +22,7 @@ import type {
   TombstoneKind,
   VersionInput,
 } from './types';
+import { eventIdOf } from './events';
 import { newUid, nowIso } from './uid';
 
 const clean = (s: string) => s.trim();
@@ -389,37 +390,33 @@ export async function listAllMatches(db: SQLiteDatabase): Promise<MatchWithConte
   return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT}${MATCH_ORDER}`);
 }
 
-/** The matches of one event: those with its name (case ignored) played on `playedAt`, or on any day when null. */
-export async function listMatchesForEvent(db: SQLiteDatabase, event: string, playedAt: string | null): Promise<MatchWithContext[]> {
-  return playedAt === null
-    ? db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.event = ? COLLATE NOCASE${MATCH_ORDER}`, clean(event))
-    : db.getAllAsync<MatchWithContext>(
-        `${MATCH_SELECT} WHERE m.event = ? COLLATE NOCASE AND m.played_at = ?${MATCH_ORDER}`,
-        clean(event),
-        playedAt
-      );
-}
-
-/** Matches played on one day, newest logged first (for the match form's event prefill). */
-export async function listMatchesOn(db: SQLiteDatabase, playedAt: string): Promise<MatchWithContext[]> {
-  return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.played_at = ? ORDER BY m.created_at DESC, m.id DESC`, playedAt);
+/** The matches of one event, by the id `eventIdOf` gives (stored, or derived for rows without one). */
+export async function listMatchesForEvent(db: SQLiteDatabase, eventId: string): Promise<MatchWithContext[]> {
+  if (eventId === '') return [];
+  return (await listAllMatches(db)).filter((m) => eventIdOf(m) === eventId);
 }
 
 /**
- * Gives every match of an event a new name (those on `playedAt`, or on any
- * day when null); returns how many changed. The rows sync as edits.
+ * Matches played between two days (inclusive) plus every casual match, newest
+ * logged first: what the match form offers as events to continue.
  */
-export async function renameEvent(db: SQLiteDatabase, from: string, to: string, playedAt: string | null): Promise<number> {
-  const result =
-    playedAt === null
-      ? await db.runAsync('UPDATE matches SET event = ?, updated_at = ? WHERE event = ? COLLATE NOCASE', clean(to), nowIso(), clean(from))
-      : await db.runAsync(
-          'UPDATE matches SET event = ?, updated_at = ? WHERE event = ? COLLATE NOCASE AND played_at = ?',
-          clean(to),
-          nowIso(),
-          clean(from),
-          playedAt
-        );
+export async function listMatchesAround(db: SQLiteDatabase, from: string, to: string): Promise<MatchWithContext[]> {
+  return db.getAllAsync<MatchWithContext>(
+    `${MATCH_SELECT} WHERE (m.played_at BETWEEN ? AND ?) OR lower(m.event) LIKE '%casual%' ORDER BY m.created_at DESC, m.id DESC`,
+    from,
+    to
+  );
+}
+
+/** Gives the given matches a new event name; returns how many changed. The rows sync as edits. */
+export async function renameEvent(db: SQLiteDatabase, matchIds: number[], to: string): Promise<number> {
+  if (matchIds.length === 0) return 0;
+  const result = await db.runAsync(
+    `UPDATE matches SET event = ?, updated_at = ? WHERE id IN (${matchIds.map(() => '?').join(', ')})`,
+    clean(to),
+    nowIso(),
+    ...matchIds
+  );
   if (result.changes > 0) emitChange('local');
   return result.changes;
 }
@@ -497,13 +494,14 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
   const now = nowIso();
   const result = await db.runAsync(
     `INSERT INTO matches
-      (uid, deck_id, version_id, opponent_name, event, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (uid, deck_id, version_id, opponent_name, event, event_uid, opponent_deck, game_wins, game_losses, game_draws, play_draw, notes, game1_notes, game2_notes, game3_notes, sideboarded, played_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     newUid(),
     deckId,
     input.version_id,
     clean(input.opponent_name),
     clean(input.event),
+    clean(input.event) === '' ? '' : input.event_uid,
     clean(input.opponent_deck),
     input.game_wins,
     input.game_losses,
@@ -525,13 +523,14 @@ export async function createMatch(db: SQLiteDatabase, deckId: number, input: Mat
 export async function updateMatch(db: SQLiteDatabase, id: number, input: MatchInput): Promise<void> {
   await db.runAsync(
     `UPDATE matches SET
-      version_id = ?, opponent_name = ?, event = ?, opponent_deck = ?,
+      version_id = ?, opponent_name = ?, event = ?, event_uid = ?, opponent_deck = ?,
       game_wins = ?, game_losses = ?, game_draws = ?, play_draw = ?, notes = ?, game1_notes = ?, game2_notes = ?, game3_notes = ?,
       sideboarded = ?, played_at = ?, updated_at = ?
      WHERE id = ?`,
     input.version_id,
     clean(input.opponent_name),
     clean(input.event),
+    clean(input.event) === '' ? '' : input.event_uid,
     clean(input.opponent_deck),
     input.game_wins,
     input.game_losses,

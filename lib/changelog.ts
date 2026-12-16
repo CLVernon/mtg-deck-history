@@ -23,9 +23,9 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-16',
     title: 'One event per day',
     notes: [
-      'An event is now its name plus the day it was played, shown as “Name - Date”: FNM on two Fridays is two events with their own records, instead of one that merged every week.',
-      'Casual play is the exception: an event with “Casual” in its name stays one event across days.',
-      'Renaming an event moves only that day’s matches; the same name on other days is untouched.',
+      'Events are now things of their own rather than a name: FNM on two Fridays is two events with their own records, two leagues on one day stay apart, and a two-day tournament stays together.',
+      'The match form says which event a match will join and offers the last week’s events to continue, with a New event choice for a second event of the same name on one day. Casual play keeps continuing the same casual event.',
+      'Renaming an event moves only that event’s matches; others with the same name are untouched.',
       'Writing a sideboard plan shows how you actually sideboarded against that deck in earlier matches, with a Use button to copy a past plan into the lists, and folds out the notes you took in those matches.',
       'A version page lists the decks it has faced without a sideboard plan, with your record against each; tap one to write the plan.',
     ],

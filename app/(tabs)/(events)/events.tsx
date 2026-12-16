@@ -9,7 +9,7 @@ import { formatRate, formatRecord, matchWinRate } from '@/lib/analytics';
 import { formatDaySpan, groupEvents } from '@/lib/events';
 import { listAllMatches } from '@/lib/repo';
 
-/** Every tournament, league night or event you have logged matches under, one per name and day (casual play per name), most recent first. */
+/** Every tournament, league night or event you have logged matches under, most recent first. */
 export default function EventsScreen() {
   const router = useRouter();
   const { data: matches, loading } = useFocusedQuery((db) => listAllMatches(db));
@@ -28,7 +28,7 @@ export default function EventsScreen() {
         <EmptyState
           icon="events"
           title="No events yet"
-          body="Give a match an event name (FNM, an RCQ, a league night) when you log it and it shows up here, one event per name and day, with your record."
+          body="Give a match an event name (FNM, an RCQ, a league night) when you log it and it shows up here with your record for the event."
         />
       ) : (
         <>
@@ -38,9 +38,9 @@ export default function EventsScreen() {
           <Grid min={320}>
             {events.map((e) => (
               <ListItem
-                key={e.key}
+                key={e.id}
                 title={e.label}
-                subtitle={e.date === null ? `${formatDaySpan(e.first, e.last)} · ${e.decks.join(', ')}` : e.decks.join(', ')}
+                subtitle={`${formatDaySpan(e.first, e.last)} · ${e.decks.join(', ')}`}
                 right={
                   <View style={styles.right}>
                     <Text style={styles.rate}>{formatRate(matchWinRate(e.record))}</Text>
@@ -49,9 +49,7 @@ export default function EventsScreen() {
                     </Text>
                   </View>
                 }
-                onPress={() =>
-                  router.push({ pathname: '/event/[name]', params: e.date === null ? { name: e.name } : { name: e.name, date: e.date } })
-                }
+                onPress={() => router.push({ pathname: '/event/[id]', params: { id: e.id } })}
               />
             ))}
           </Grid>

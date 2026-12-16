@@ -137,6 +137,15 @@ play:
 - **Date** defaults to today. **Event** (FNM, RCQ…), **Opponent** and
   **Opponent deck** suggest what you have typed before, so names stay
   consistent and your stats stay together.
+- **Which event the match joins**: under the event name, chips list the
+  events of the last week (and any casual one) with their days. A line
+  says what will happen: a name that matches an event played on the
+  match's date continues it ("Continues FNM, 3 matches so far"), anything
+  else starts a new event. Tap a chip to add the match to that event
+  instead, for day two of a tournament, or tap **New event** to start a
+  second league with the same name on the same day. Casual play (a name
+  containing "Casual") continues the existing casual event whatever the
+  date.
 - Typing an opponent's name shows the decks they have played against you
   before, with your record against each, as one-tap chips.
 - With an opponent named, **Look up … on MTGGoldfish** opens their player
@@ -177,15 +186,14 @@ Tap any match later to edit or delete it.
   single one of your decks, with breakdowns by your deck and version, by
   pilot, and every sideboard plan you have written for it.
 - **Events** tab: every tournament, league night or FNM you logged matches
-  under, most recent first, with the decks you played and your record. An
-  event is the **Event** name you give a match plus the day it was played,
-  shown as `Name - Date` (so "FNM" on two Fridays is two events). The one
-  exception is casual play: an event with "Casual" in its name is a single
-  event however many days it spans, listed with the days it ran. Open one
-  for its matches and breakdowns by your deck, opponent and their deck, or
-  rename it (every match of that day moves with it; all of them for a
-  casual event). When you log a second match on the same day it starts with
-  the same event filled in.
+  under, most recent first, with the days it ran, the decks you played and
+  your record. Open one for its matches and breakdowns by your deck,
+  opponent and their deck, or rename it (every match moves with it). Each
+  event is its own thing, not just a name: the match form decides which
+  event a match joins (see [Logging a match](#logging-a-match)), so "FNM"
+  on two Fridays is two events, two leagues on one day stay apart, and a
+  two-day tournament is one event. Two events with the same name on the
+  same day are numbered "(1)" and "(2)".
 
 Win rates leave draws out. A match is a win when you won more games than you
 lost.
