@@ -10,21 +10,24 @@ import { Button, Card, EmptyState, Field, Loading, Pager, Screen, SectionTitle, 
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { groupBy, summarize } from '@/lib/analytics';
 import { notifyAsync } from '@/lib/confirm';
-import { formatDaySpan, groupEvents, sameEvent } from '@/lib/events';
+import { eventTitle, formatDaySpan, groupEvents, isCasualEvent, sameEvent } from '@/lib/events';
 import { pageSlice } from '@/lib/paging';
 import { listMatchesForEvent, renameEvent } from '@/lib/repo';
 
 const MATCHES_PER_PAGE = 10;
 
-/** One event: the record for the day, every match played, and who and what you faced. */
+/** One event (a name on one day, or a casual name across days): its record, every match played, and who and what you faced. */
 export default function EventScreen() {
-  const { name } = useLocalSearchParams<{ name: string }>();
+  const params = useLocalSearchParams<{ name: string; date?: string }>();
+  const name = params.name ?? '';
+  /** The day the event was played; a casual event has none and spans days. */
+  const date = params.date && !isCasualEvent(name) ? params.date : null;
   const router = useRouter();
   const db = useSQLiteContext();
   const [page, setPage] = useState(0);
   const [newName, setNewName] = useState('');
   const [busy, setBusy] = useState(false);
-  const { data: matches, loading } = useFocusedQuery((db) => listMatchesForEvent(db, name ?? ''), [name]);
+  const { data: matches, loading } = useFocusedQuery((db) => listMatchesForEvent(db, name, date), [name, date]);
   const record = useMemo(() => summarize(matches ?? []), [matches]);
   const summary = useMemo(() => groupEvents(matches ?? [])[0], [matches]);
   const byMyDeck = useMemo(() => groupBy(matches ?? [], (m) => m.deck_name), [matches]);
@@ -39,12 +42,12 @@ export default function EventScreen() {
 
   const rename = async () => {
     const to = newName.trim();
-    if (to === '' || !name || sameEvent(to, name)) return;
+    if (to === '' || name === '' || sameEvent(to, name)) return;
     setBusy(true);
     try {
-      const n = await renameEvent(db, name, to);
-      await notifyAsync('Event renamed', `${n} ${n === 1 ? 'match' : 'matches'} now under “${to}”.`);
-      router.replace({ pathname: '/event/[name]', params: { name: to } });
+      const n = await renameEvent(db, name, to, date);
+      await notifyAsync('Event renamed', `${n} ${n === 1 ? 'match' : 'matches'} now under “${eventTitle(to, date)}”.`);
+      router.replace({ pathname: '/event/[name]', params: date === null || isCasualEvent(to) ? { name: to } : { name: to, date } });
     } finally {
       setBusy(false);
     }
@@ -54,7 +57,7 @@ export default function EventScreen() {
 
   return (
     <Screen width="wide">
-      <Stack.Screen options={{ title: name ?? 'Event' }} />
+      <Stack.Screen options={{ title: name !== '' ? eventTitle(name, date) : 'Event' }} />
       {matches.length === 0 ? (
         <EmptyState icon="events" title="No matches under this event" />
       ) : (
@@ -107,7 +110,9 @@ export default function EventScreen() {
               <SectionTitle>Rename</SectionTitle>
               <Card>
                 <Text muted style={styles.hint}>
-                  Renaming moves every match of this event, on every device.
+                  {date === null
+                    ? 'Renaming moves every match of this event, on every device.'
+                    : 'Renaming moves every match of this event on this day, on every device. Matches under the same name on other days keep theirs.'}
                 </Text>
                 <Field label="New name" value={newName} onChangeText={setNewName} placeholder={name} autoCapitalize="words" />
                 <Button title="Rename event" variant="secondary" onPress={() => void rename()} disabled={busy || newName.trim() === ''} />

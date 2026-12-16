@@ -389,8 +389,15 @@ export async function listAllMatches(db: SQLiteDatabase): Promise<MatchWithConte
   return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT}${MATCH_ORDER}`);
 }
 
-export async function listMatchesForEvent(db: SQLiteDatabase, event: string): Promise<MatchWithContext[]> {
-  return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.event = ? COLLATE NOCASE${MATCH_ORDER}`, clean(event));
+/** The matches of one event: those with its name (case ignored) played on `playedAt`, or on any day when null. */
+export async function listMatchesForEvent(db: SQLiteDatabase, event: string, playedAt: string | null): Promise<MatchWithContext[]> {
+  return playedAt === null
+    ? db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.event = ? COLLATE NOCASE${MATCH_ORDER}`, clean(event))
+    : db.getAllAsync<MatchWithContext>(
+        `${MATCH_SELECT} WHERE m.event = ? COLLATE NOCASE AND m.played_at = ?${MATCH_ORDER}`,
+        clean(event),
+        playedAt
+      );
 }
 
 /** Matches played on one day, newest logged first (for the match form's event prefill). */
@@ -398,14 +405,21 @@ export async function listMatchesOn(db: SQLiteDatabase, playedAt: string): Promi
   return db.getAllAsync<MatchWithContext>(`${MATCH_SELECT} WHERE m.played_at = ? ORDER BY m.created_at DESC, m.id DESC`, playedAt);
 }
 
-/** Gives every match of an event a new name; returns how many changed. The rows sync as edits. */
-export async function renameEvent(db: SQLiteDatabase, from: string, to: string): Promise<number> {
-  const result = await db.runAsync(
-    'UPDATE matches SET event = ?, updated_at = ? WHERE event = ? COLLATE NOCASE',
-    clean(to),
-    nowIso(),
-    clean(from)
-  );
+/**
+ * Gives every match of an event a new name (those on `playedAt`, or on any
+ * day when null); returns how many changed. The rows sync as edits.
+ */
+export async function renameEvent(db: SQLiteDatabase, from: string, to: string, playedAt: string | null): Promise<number> {
+  const result =
+    playedAt === null
+      ? await db.runAsync('UPDATE matches SET event = ?, updated_at = ? WHERE event = ? COLLATE NOCASE', clean(to), nowIso(), clean(from))
+      : await db.runAsync(
+          'UPDATE matches SET event = ?, updated_at = ? WHERE event = ? COLLATE NOCASE AND played_at = ?',
+          clean(to),
+          nowIso(),
+          clean(from),
+          playedAt
+        );
   if (result.changes > 0) emitChange('local');
   return result.changes;
 }

@@ -15,9 +15,19 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.5.2';
+export const APP_VERSION = '1.5.3';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.5.3',
+    date: '2026-12-16',
+    title: 'One event per day',
+    notes: [
+      'An event is now its name plus the day it was played, shown as “Name - Date”: FNM on two Fridays is two events with their own records, instead of one that merged every week.',
+      'Casual play is the exception: an event with “Casual” in its name stays one event across days.',
+      'Renaming an event moves only that day’s matches; the same name on other days is untouched.',
+    ],
+  },
   {
     version: '1.5.2',
     date: '2026-12-15',

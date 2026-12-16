@@ -167,11 +167,15 @@ Tap any match later to edit or delete it.
   single one of your decks, with breakdowns by your deck and version, by
   pilot, and every sideboard plan you have written for it.
 - **Events** tab: every tournament, league night or FNM you logged matches
-  under, most recent first, with the days it ran, the decks you played and
-  your record. Open one for its matches and breakdowns by your deck,
-  opponent and their deck, or rename it (every match moves with it). An
-  event is simply the **Event** name you give a match; when you log a
-  second match on the same day it starts with the same event filled in.
+  under, most recent first, with the decks you played and your record. An
+  event is the **Event** name you give a match plus the day it was played,
+  shown as `Name - Date` (so "FNM" on two Fridays is two events). The one
+  exception is casual play: an event with "Casual" in its name is a single
+  event however many days it spans, listed with the days it ran. Open one
+  for its matches and breakdowns by your deck, opponent and their deck, or
+  rename it (every match of that day moves with it; all of them for a
+  casual event). When you log a second match on the same day it starts with
+  the same event filled in.
 
 Win rates leave draws out. A match is a win when you won more games than you
 lost.
