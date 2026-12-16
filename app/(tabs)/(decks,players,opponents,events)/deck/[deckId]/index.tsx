@@ -9,12 +9,15 @@ import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, EmptyState, IconButton, ListItem, Loading, Pager, Screen, SectionTitle, Split, Tag } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { useKeyCardArt } from '@/hooks/useKeyCardArt';
-import { summarize } from '@/lib/analytics';
+import { formatRecord, summarize } from '@/lib/analytics';
+import { formatDaySpan, groupEvents } from '@/lib/events';
 import { pageSlice } from '@/lib/paging';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
 import { versionName, versionTitle } from '@/lib/versions';
 
 const MATCHES_PER_PAGE = 10;
+/** How many of the deck's latest events the deck page shows. */
+const RECENT_EVENTS = 5;
 
 export default function DeckScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
@@ -34,6 +37,8 @@ export default function DeckScreen() {
   const record = useMemo(() => summarize(data?.matches ?? []), [data]);
   const latestId = data?.versions[0]?.id;
   const latestRecord = useMemo(() => summarize((data?.matches ?? []).filter((m) => m.version_id === latestId)), [data, latestId]);
+  // The events this deck has played, newest first, each with this deck's record there.
+  const events = useMemo(() => groupEvents(data?.matches ?? []), [data]);
 
   if (loading || !data) return <Loading />;
   const { deck, versions, matches } = data;
@@ -150,6 +155,26 @@ export default function DeckScreen() {
     </>
   );
 
+  const recentEvents =
+    events.length > 0 ? (
+      <>
+        <SectionTitle action={<Button title="All events" variant="ghost" onPress={() => router.push('/events')} />}>Recent events</SectionTitle>
+        <View style={styles.list}>
+          {events.slice(0, RECENT_EVENTS).map((e) => (
+            <ListItem
+              key={e.id}
+              title={e.label}
+              subtitle={formatDaySpan(e.first, e.last)}
+              right={
+                <Text style={styles.eventRecord}>{formatRecord(e.record)}</Text>
+              }
+              onPress={() => router.push({ pathname: '/event/[id]', params: { id: e.id } })}
+            />
+          ))}
+        </View>
+      </>
+    ) : null;
+
   return (
     <Screen width="wide">
       <Stack.Screen
@@ -187,7 +212,16 @@ export default function DeckScreen() {
             {matchHistory}
           </>
         }
-        side={hasVersion ? versionList : undefined}
+        side={
+          hasVersion ? (
+            <>
+              {versionList}
+              {recentEvents}
+            </>
+          ) : (
+            recentEvents ?? undefined
+          )
+        }
       />
     </Screen>
   );
@@ -196,4 +230,5 @@ export default function DeckScreen() {
 const styles = StyleSheet.create({
   list: { gap: 10 },
   emptyTitle: { fontSize: 16, fontWeight: '600' },
+  eventRecord: { fontSize: 15, fontWeight: '700' },
 });

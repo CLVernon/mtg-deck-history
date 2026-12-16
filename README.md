@@ -85,7 +85,9 @@ When creating or editing a deck:
 
 A deck's page opens with a banner in the deck's colours showing the current
 version's record, then tiles for the current version and for all versions,
-your recent form, the version list, and a paged match history.
+your recent form, the version list, the last five events you played the
+deck at (with its record at each, linking to the event) and a paged match
+history.
 
 ## Versions
 
