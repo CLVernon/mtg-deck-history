@@ -111,8 +111,13 @@ If the version has a decklist, its own cards are suggested first (sideboard
 cards for **Bring in**, main-deck cards for **Take out**), then any Magic
 card by name from Scryfall. Each list shows how many cards it holds, and a
 line under them sums the plan up ("3 in, 3 out"); it turns amber when the
-counts differ, since the deck would change size. Plans against similar
-decks are often alike, so a plan can be duplicated: the copy button on a
+counts differ, since the deck would change size. If you have already
+logged matches against that deck with their sideboarding filled in, those
+plans appear under **Previously sideboarded vs that deck** as you type its
+name, with how often each was used, its record and the versions it was
+played with; **Use** copies one into the lists (or replaces them), so a
+guide can be written from what you actually did at the table. Plans
+against similar decks are often alike, so a plan can be duplicated: the copy button on a
 plan in the version's guide, or **Duplicate for another matchup** when
 editing one, opens a new plan with the same cards and notes and the
 opponent deck left for you to name. The guide shows up by itself when you

@@ -7,7 +7,7 @@ import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { createGuideEntry, getGuideEntry, getVersion, listSuggestions } from '@/lib/repo';
 
 export default function NewGuideEntryScreen() {
-  const { versionId, copyFrom } = useLocalSearchParams<{ deckId: string; versionId: string; copyFrom?: string }>();
+  const { deckId, versionId, copyFrom } = useLocalSearchParams<{ deckId: string; versionId: string; copyFrom?: string }>();
   const vid = Number(versionId);
   // Another plan's cards and notes as the starting point; the opponent deck is left for the user.
   const sourceId = copyFrom ? Number(copyFrom) : null;
@@ -34,6 +34,8 @@ export default function NewGuideEntryScreen() {
         submitLabel="Save plan"
         opponentDeckSuggestions={data.suggestions}
         decklist={data.version?.decklist ?? ''}
+        deckId={Number(deckId)}
+        versionId={vid}
         onSubmit={async (input) => {
           await createGuideEntry(db, vid, input);
           router.back();

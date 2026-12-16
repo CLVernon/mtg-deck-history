@@ -29,6 +29,8 @@ export default function EditGuideEntryScreen() {
         submitLabel="Save plan"
         opponentDeckSuggestions={data.suggestions}
         decklist={data.version?.decklist ?? ''}
+        deckId={Number(deckId)}
+        versionId={vid}
         onSubmit={async (input) => {
           await updateGuideEntry(db, eid, input);
           router.back();
