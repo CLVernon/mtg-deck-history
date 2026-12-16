@@ -7,7 +7,13 @@ import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { createGuideEntry, getGuideEntry, getVersion, listSuggestions } from '@/lib/repo';
 
 export default function NewGuideEntryScreen() {
-  const { deckId, versionId, copyFrom } = useLocalSearchParams<{ deckId: string; versionId: string; copyFrom?: string }>();
+  const { deckId, versionId, copyFrom, opponentDeck } = useLocalSearchParams<{
+    deckId: string;
+    versionId: string;
+    copyFrom?: string;
+    /** An opponent deck to start the plan for (from the version page's "played without a plan" list). */
+    opponentDeck?: string;
+  }>();
   const vid = Number(versionId);
   // Another plan's cards and notes as the starting point; the opponent deck is left for the user.
   const sourceId = copyFrom ? Number(copyFrom) : null;
@@ -30,7 +36,13 @@ export default function NewGuideEntryScreen() {
   return (
     <Screen width="narrow">
       <GuideEntryForm
-        initial={data.source ? { opponent_deck: '', cards_in: data.source.cards_in, cards_out: data.source.cards_out, notes: data.source.notes } : undefined}
+        initial={
+          data.source
+            ? { opponent_deck: '', cards_in: data.source.cards_in, cards_out: data.source.cards_out, notes: data.source.notes }
+            : opponentDeck
+              ? { opponent_deck: opponentDeck, cards_in: '', cards_out: '', notes: '' }
+              : undefined
+        }
         submitLabel="Save plan"
         opponentDeckSuggestions={data.suggestions}
         decklist={data.version?.decklist ?? ''}

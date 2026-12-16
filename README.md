@@ -122,9 +122,12 @@ the plan notes. Plans
 against similar decks are often alike, so a plan can be duplicated: the copy button on a
 plan in the version's guide, or **Duplicate for another matchup** when
 editing one, opens a new plan with the same cards and notes and the
-opponent deck left for you to name. The guide shows up by itself when you
-log a match against that deck, and the opponent-deck pages list every plan
-you have written against that archetype.
+opponent deck left for you to name. Under the guide, **Played without a
+plan** lists the decks this version has faced that have no plan yet, with
+your record against each; tap one to start its plan with the deck filled
+in. The guide shows up by itself when you log a match against that deck,
+and the opponent-deck pages list every plan you have written against that
+archetype.
 
 ## Logging a match
 

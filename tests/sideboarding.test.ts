@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { matchupNotes, planKey, similarGuides, summarizePastPlans } from '../lib/sideboarding.ts';
+import { matchupNotes, planKey, similarGuides, summarizePastPlans, unplannedMatchups } from '../lib/sideboarding.ts';
 import type { MatchWithContext, SideboardGuideEntryWithContext } from '../lib/types.ts';
 
 const base: MatchWithContext = {
@@ -11,6 +11,29 @@ const base: MatchWithContext = {
   deck_name: 'Boros', version_number: 1, minor_number: 0, version_label: '',
 };
 const m = (over: Partial<MatchWithContext>): MatchWithContext => ({ ...base, ...over });
+
+describe('unplannedMatchups', () => {
+  it('lists opponent decks played without a plan, most played first, ignoring case', () => {
+    const groups = unplannedMatchups(
+      [
+        m({ id: 1, opponent_deck: 'Amulet Titan' }),
+        m({ id: 2, opponent_deck: 'Tron', game_wins: 0, game_losses: 2 }),
+        m({ id: 3, opponent_deck: 'tron' }),
+        m({ id: 4, opponent_deck: 'Burn' }),
+        m({ id: 5, opponent_deck: '' }),
+      ],
+      [{ opponent_deck: 'amulet titan ' }]
+    );
+    assert.deepEqual(
+      groups.map((g) => [g.label, g.record.matches, g.record.matchWins]),
+      [
+        ['Tron', 2, 1],
+        ['Burn', 1, 1],
+      ]
+    );
+    assert.deepEqual(unplannedMatchups([], []), []);
+  });
+});
 
 describe('sideboarding', () => {
   it('compares plans ignoring order, case and blank lines', () => {

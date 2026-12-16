@@ -27,6 +27,7 @@ export const RELEASES: readonly Release[] = [
       'Casual play is the exception: an event with “Casual” in its name stays one event across days.',
       'Renaming an event moves only that day’s matches; the same name on other days is untouched.',
       'Writing a sideboard plan shows how you actually sideboarded against that deck in earlier matches, with a Use button to copy a past plan into the lists, and folds out the notes you took in those matches.',
+      'A version page lists the decks it has faced without a sideboard plan, with your record against each; tap one to write the plan.',
     ],
   },
   {

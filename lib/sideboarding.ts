@@ -1,5 +1,5 @@
-import { matchOutcome, normalizeKey } from './analytics';
-import type { MatchWithContext, SideboardGuideEntryWithContext } from './types';
+import { groupBy, matchOutcome, normalizeKey, type Group } from './analytics';
+import type { MatchWithContext, SideboardGuideEntry, SideboardGuideEntryWithContext } from './types';
 import { versionName } from './versions';
 
 /**
@@ -78,6 +78,16 @@ export function matchupNotes(matches: MatchWithContext[]): MatchupNote[] {
     out.push({ matchId: m.id, playedAt: m.played_at, heading, lines });
   }
   return out;
+}
+
+/**
+ * Opponent decks that `matches` were played against but that none of
+ * `entries` (a version's guide) covers, most played first: the matchups a
+ * guide is still missing. Matches with no opponent deck are left out.
+ */
+export function unplannedMatchups<T extends MatchWithContext>(matches: T[], entries: Pick<SideboardGuideEntry, 'opponent_deck'>[]): Group<T>[] {
+  const planned = new Set(entries.map((e) => normalizeKey(e.opponent_deck)));
+  return groupBy(matches, (m) => m.opponent_deck).filter((g) => g.key !== '' && !planned.has(g.key));
 }
 
 /** Lines of a plan in canonical form so "+2 Wear // Tear\n-2 Bolt" equals "-2 bolt\n+2 wear // tear". */

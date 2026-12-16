@@ -7,9 +7,10 @@ import { RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
-import { summarize } from '@/lib/analytics';
+import { formatRecord, summarize } from '@/lib/analytics';
 import { countCards, deckLinkLabel, parseDecklist } from '@/lib/links';
 import { getVersion, listGuideEntries, listMatchesForDeck } from '@/lib/repo';
+import { unplannedMatchups } from '@/lib/sideboarding';
 import { versionTitle } from '@/lib/versions';
 
 export default function VersionScreen() {
@@ -32,6 +33,7 @@ export default function VersionScreen() {
   );
   const record = useMemo(() => summarize(data?.matches ?? []), [data]);
   const parsed = useMemo(() => parseDecklist(data?.version?.decklist ?? ''), [data]);
+  const unplanned = useMemo(() => unplannedMatchups(data?.matches ?? [], data?.guide ?? []), [data]);
 
   if (loading || !data) return <Loading />;
   const { version, guide, matches } = data;
@@ -157,6 +159,29 @@ export default function VersionScreen() {
           ))}
         </View>
       )}
+      {unplanned.length > 0 ? (
+        <>
+          <SectionTitle>Played without a plan</SectionTitle>
+          <Text muted style={styles.meta}>
+            Decks this version has faced that have no plan yet. Tap one to write it.
+          </Text>
+          <View style={styles.list}>
+            {unplanned.map((g) => (
+              <ListItem
+                key={g.key}
+                title={g.label}
+                subtitle={`${g.record.matches} ${g.record.matches === 1 ? 'match' : 'matches'} · ${formatRecord(g.record)}`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/deck/[deckId]/version/[versionId]/guide/new',
+                    params: { deckId: id, versionId: vid, opponentDeck: g.label },
+                  })
+                }
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
           </>
         }
       />
