@@ -1,15 +1,14 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
 import { CardListEditor } from '@/components/CardListEditor';
 import { DateField } from '@/components/DateField';
+import { MatchupNotes } from '@/components/MatchupNotes';
 import { NumberStepper } from '@/components/NumberStepper';
 import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
-import { symbolName } from '@/components/icons';
 import { Button, Card, Chip, ChipRow, Field, Grid } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
 import { joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
@@ -84,7 +83,6 @@ export function MatchForm({
   const [borrowed, setBorrowed] = useState<SideboardGuideEntryWithContext | null>(null);
   const [pastPlans, setPastPlans] = useState<PastPlan[]>([]);
   const [matchupNoteList, setNotedMatches] = useState<MatchupNote[]>([]);
-  const [notesOpen, setNotesOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dateError, setDateError] = useState<string | undefined>();
 
@@ -249,36 +247,7 @@ export function MatchForm({
                 onPress={() => void Linking.openURL(mtgoPlayerUrl(opponentName))}
               />
             ) : null}
-            {matchupNoteList.length > 0 ? (
-              <View style={[styles.notebook, { borderColor: theme.border }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: notesOpen }}
-                  onPress={() => setNotesOpen((o) => !o)}
-                  style={styles.notebookHeader}>
-                  <Text style={styles.notebookTitle}>
-                    Previous notes vs {opponentDeck.trim()} ({matchupNoteList.length})
-                  </Text>
-                  <View style={{ transform: [{ rotate: notesOpen ? '90deg' : '0deg' }] }}>
-                    <SymbolView name={symbolName('chevron')} tintColor={theme.textSecondary} size={18} />
-                  </View>
-                </Pressable>
-                {notesOpen
-                  ? matchupNoteList.map((n) => (
-                      <View key={n.matchId} style={styles.note}>
-                        <Text muted style={styles.noteHeading}>
-                          {n.playedAt} · {n.heading}
-                        </Text>
-                        {n.lines.map((line, i) => (
-                          <Text key={i} style={styles.noteLine}>
-                            {line}
-                          </Text>
-                        ))}
-                      </View>
-                    ))
-                  : null}
-              </View>
-            ) : null}
+            <MatchupNotes opponentDeck={opponentDeck} notes={matchupNoteList} />
           </Card>
 
           <Card>
@@ -432,12 +401,6 @@ const styles = StyleSheet.create({
   pastPlanMeta: { fontSize: 12 },
   gameNotes: { minHeight: 64 },
   history: { gap: 6 },
-  notebook: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, padding: 10, gap: 8 },
-  notebookHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  notebookTitle: { fontSize: 14, fontWeight: '600' },
-  note: { gap: 2 },
-  noteHeading: { fontSize: 12 },
-  noteLine: { fontSize: 14 },
   borrow: { gap: 8 },
   historyTitle: { fontSize: 13, fontWeight: '500' },
   historyHint: { fontSize: 12 },

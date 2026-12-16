@@ -116,7 +116,9 @@ logged matches against that deck with their sideboarding filled in, those
 plans appear under **Previously sideboarded vs that deck** as you type its
 name, with how often each was used, its record and the versions it was
 played with; **Use** copies one into the lists (or replaces them), so a
-guide can be written from what you actually did at the table. Plans
+guide can be written from what you actually did at the table. The notes
+from those matches fold out under **Previous notes vs that deck**, above
+the plan notes. Plans
 against similar decks are often alike, so a plan can be duplicated: the copy button on a
 plan in the version's guide, or **Duplicate for another matchup** when
 editing one, opens a new plan with the same cards and notes and the

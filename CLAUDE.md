@@ -48,7 +48,7 @@ app/            Expo Router screens; (tabs)/ is Decks · Players · Opp. decks �
 components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…),
                 Stats.tsx, DeckCard, DeckHero, NavLinks (the one nav list both menus render), SideNav (wide rail),
                 MobileHeader + MobileMenu (phone header and drawer),
-                SyncBanner (floating sync pill), ManaPicker,
+                SyncBanner (floating sync pill), ManaPicker, MatchupNotes (fold-out of earlier match notes vs a deck),
                 CardListEditor (card rows with count + Scryfall names), forms/
 hooks/          useFocusedQuery (re-runs a query on focus and on data changes),
                 useBreakpoint (compact < 700 ≤ medium < 1024 ≤ wide),

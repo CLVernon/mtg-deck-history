@@ -26,7 +26,7 @@ export const RELEASES: readonly Release[] = [
       'An event is now its name plus the day it was played, shown as “Name - Date”: FNM on two Fridays is two events with their own records, instead of one that merged every week.',
       'Casual play is the exception: an event with “Casual” in its name stays one event across days.',
       'Renaming an event moves only that day’s matches; the same name on other days is untouched.',
-      'Writing a sideboard plan shows how you actually sideboarded against that deck in earlier matches, with a Use button to copy a past plan into the lists.',
+      'Writing a sideboard plan shows how you actually sideboarded against that deck in earlier matches, with a Use button to copy a past plan into the lists, and folds out the notes you took in those matches.',
     ],
   },
   {

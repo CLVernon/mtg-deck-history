@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { AutocompleteInput } from '@/components/AutocompleteInput';
 import { CardListEditor } from '@/components/CardListEditor';
+import { MatchupNotes } from '@/components/MatchupNotes';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Field } from '@/components/ui';
 import { countCards, describeSwap, joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
-import { listSideboardedMatches } from '@/lib/repo';
-import { summarizePastPlans, type PastPlan } from '@/lib/sideboarding';
+import { listNotedMatches, listSideboardedMatches } from '@/lib/repo';
+import { matchupNotes, summarizePastPlans, type MatchupNote, type PastPlan } from '@/lib/sideboarding';
 import type { GuideEntryInput } from '@/lib/types';
 
 export function GuideEntryForm({
@@ -44,6 +45,7 @@ export function GuideEntryForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [pastMatches, setPastMatches] = useState<Awaited<ReturnType<typeof listSideboardedMatches>>>([]);
+  const [noteList, setNoteList] = useState<MatchupNote[]>([]);
   // Bumped when a past plan is copied in, so the editors pick up the new text.
   const [listRevision, setListRevision] = useState(0);
   const deck = useMemo(() => parseDecklist(decklist), [decklist]);
@@ -51,12 +53,17 @@ export function GuideEntryForm({
   const planEmpty = cardsIn.trim() === '' && cardsOut.trim() === '';
 
   // How this deck was actually sideboarded against the opponent deck being
-  // typed, so a plan can start from what was done at the table.
+  // typed, and what was noted in those matches, so a plan can start from
+  // what was done and learnt at the table.
   useEffect(() => {
     let cancelled = false;
     const handle = setTimeout(async () => {
-      const rows = deckId ? await listSideboardedMatches(db, deckId, opponentDeck) : [];
-      if (!cancelled) setPastMatches(rows);
+      const [rows, noted] = deckId
+        ? await Promise.all([listSideboardedMatches(db, deckId, opponentDeck), listNotedMatches(db, deckId, opponentDeck)])
+        : [[], []];
+      if (cancelled) return;
+      setPastMatches(rows);
+      setNoteList(matchupNotes(noted));
     }, 200);
     return () => {
       cancelled = true;
@@ -155,6 +162,7 @@ export function GuideEntryForm({
           {swap.text}
         </Text>
       ) : null}
+      <MatchupNotes opponentDeck={opponentDeck} notes={noteList} />
       <Field
         label="Plan notes"
         value={notes}
