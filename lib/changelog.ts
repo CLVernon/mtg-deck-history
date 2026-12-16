@@ -1,126 +1,319 @@
 /**
  * The app's release history, newest first, as shown on the Version history
  * page. `APP_VERSION` must match `version` in app.json and package.json
- * (a unit test checks this), so bump all three together and add an entry
- * whenever something a user can see changes.
+ * (a unit test checks this), so bump all three together.
+ *
+ * One release is one change: a feature, or a fix, and whatever belongs to
+ * it. Unrelated changes never share a release, even on the same day; the
+ * second one starts a new version. A new feature or a changed behaviour
+ * bumps the minor version (1.4.0 → 1.5.0); a fix bumps the patch (1.5.1).
+ * Notes are written for the user: what they can do or see now.
  */
 export type Release = {
   /** Semantic version, e.g. "1.4.0". */
   version: string;
   /** ISO date (YYYY-MM-DD) the version was published. */
   date: string;
-  /** One line that sums the release up. */
+  /** One line that sums the change up. */
   title: string;
-  /** What changed, in user terms, most important first. */
+  /** What changed, in user terms, most important first. Everything here belongs to the one change. */
   notes: string[];
 };
 
-export const APP_VERSION = '1.5.3';
+export const APP_VERSION = '1.30.0';
 
 export const RELEASES: readonly Release[] = [
   {
-    version: '1.5.3',
+    version: '1.30.0',
     date: '2026-12-16',
-    title: 'One event per day',
+    title: 'Events with an identity of their own',
     notes: [
-      'Events are now things of their own rather than a name: FNM on two Fridays is two events with their own records, two leagues on one day stay apart, and a two-day tournament stays together.',
-      'The match form says which event a match will join and offers the last week’s events to continue, with a New event choice for a second event of the same name on one day. Casual play keeps continuing the same casual event.',
-      'Renaming an event moves only that event’s matches; others with the same name are untouched.',
-      'Writing a sideboard plan shows how you actually sideboarded against that deck in earlier matches, with a Use button to copy a past plan into the lists, and folds out the notes you took in those matches.',
-      'A version page lists the decks it has faced without a sideboard plan, with your record against each; tap one to write the plan.',
+      'An event is no longer just a name: FNM on two Fridays is two events with their own records, two leagues on one day stay apart, and a two-day tournament stays together.',
+      'The match form says which event a match will join and offers the week’s events to continue, with a New event choice for a second event of the same name on one day. Casual play keeps continuing the same casual event.',
+      'Renaming an event moves only that event’s matches.',
     ],
   },
   {
-    version: '1.5.2',
+    version: '1.29.0',
+    date: '2026-12-16',
+    title: 'Matchups played without a plan',
+    notes: [
+      'A version page lists the decks it has faced that have no sideboard plan, with your record against each; tap one to write the plan with the deck filled in.',
+    ],
+  },
+  {
+    version: '1.28.0',
+    date: '2026-12-16',
+    title: 'Previous notes while writing a plan',
+    notes: ['The notes you took in earlier matches against the opponent deck fold out in the sideboard plan form, above the plan notes.'],
+  },
+  {
+    version: '1.27.0',
+    date: '2026-12-16',
+    title: 'Past sideboarding while writing a plan',
+    notes: [
+      'Writing a sideboard plan shows how you actually sideboarded against that deck in earlier matches, with how often and the record, and a Use button copies a past plan into the lists.',
+    ],
+  },
+  {
+    version: '1.26.1',
+    date: '2026-12-15',
+    title: 'Taking over from another tab no longer fails',
+    notes: ['Taking the app over from another tab waits for that tab to let go of the database instead of failing with “no modification allowed”.'],
+  },
+  {
+    version: '1.26.0',
+    date: '2026-12-15',
+    title: 'A tab that stepped aside comes back by itself',
+    notes: ['A tab that handed the app to a newer window returns to the app by itself when that window closes.'],
+  },
+  {
+    version: '1.25.1',
     date: '2026-12-15',
     title: 'No more endless spinner',
     notes: [
-      'Opening the app right after an update could leave it on the loading spinner until you refreshed: the web app now keeps the previous version’s files until the page has reloaded, so an open page never loses the pieces it still needs.',
-      'If start-up does stall, the app says so after a few seconds and offers a Reload button instead of spinning forever.',
-      'A tab that stepped aside for a newer window now returns to the app by itself when that window closes.',
-      'Taking the app over from another tab waits for that tab to let go of the database instead of failing with “no modification allowed”.',
+      'Opening the app right after an update could leave it on the loading spinner until you refreshed: the web app now keeps the previous version’s files until the page has reloaded.',
+      'If start-up does stall, the app says so after a few seconds and offers a Reload button.',
     ],
   },
   {
-    version: '1.5.1',
+    version: '1.25.0',
+    date: '2026-12-14',
+    title: 'Look an opponent up on MTGGoldfish',
+    notes: ['With an opponent named, the match form links to their Magic Online results on MTGGoldfish.'],
+  },
+  {
+    version: '1.24.0',
+    date: '2026-12-14',
+    title: 'Matchup help on the match form',
+    notes: [
+      'When logging a match against a deck that has no sideboard plan, borrow a similar matchup’s plan from any version of the deck.',
+      'Previous notes against the opponent deck fold out under its name.',
+    ],
+  },
+  {
+    version: '1.23.0',
+    date: '2026-12-14',
+    title: 'Sideboard plan totals and duplicating',
+    notes: [
+      'Sideboard plans show how many cards come in and go out, with a warning when the two differ.',
+      'A plan can be duplicated for another matchup, from the guide list or while editing it.',
+    ],
+  },
+  {
+    version: '1.22.0',
     date: '2026-12-14',
     title: 'A guard against wiping the account',
     notes: [
       'A sync that would delete most of what is in your account is refused and sync pauses: a device with stale copies of your decks, or decks deleted by mistake, can no longer wipe every other device. Account & sync offers to keep the account’s data or to go ahead.',
       'Deletions made on a device before it joins an account stay on that device instead of being applied to the account.',
       'The server keeps the contents of deleted rows, so a wipe that does get through can be undone.',
-      'Sideboard plans show how many cards come in and go out, with a warning when the two differ.',
-      'A sideboard plan can be duplicated for another matchup, from the guide list or while editing it.',
-      'When logging a match against a deck that has no plan, borrow a similar matchup’s plan from any version of the deck.',
-      'Previous notes against the opponent deck fold out in the match form.',
-      'With an opponent named, the match form links to their MTGO results on MTGGoldfish.',
     ],
   },
   {
-    version: '1.5.0',
+    version: '1.21.0',
     date: '2026-12-14',
-    title: 'Events and a quicker way to log',
+    title: 'Log a match from the deck card',
+    notes: ['Every deck card has a Log match button, so a result is two taps from the Decks page.'],
+  },
+  {
+    version: '1.20.0',
+    date: '2026-12-14',
+    title: 'Events',
     notes: [
-      'An Events tab groups your matches by tournament, league night or FNM: the record for the day, the decks you played, and everything you faced. Tap one for its matches and breakdowns, or rename it in one go.',
-      'Every deck card has a Log match button, so a result is two taps from the Decks page.',
+      'An Events tab groups your matches by tournament, league night or FNM: the record, the decks you played, and everything you faced. Tap one for its matches and breakdowns, or rename it in one go.',
       'A new match starts with the event you logged under earlier today, so the rounds of one tournament need no retyping.',
     ],
   },
   {
-    version: '1.4.0',
+    version: '1.19.3',
     date: '2026-12-14',
-    title: 'Accounts, link codes and this page',
+    title: 'Android back button on the first page',
+    notes: ['On Android, pressing the back button on the first page of the installed app no longer leaves an empty screen.'],
+  },
+  {
+    version: '1.19.2',
+    date: '2026-12-14',
+    title: 'Tabs stay in place on sub pages',
     notes: [
-      'Sync now goes through one shared server: create an account with a passkey and every device signed in to it shares the same data.',
-      'Add a phone or another computer with a one-time link code shown on a device that is already signed in; no passkey transfer needed.',
-      'Each account has a row cap so one account cannot fill the shared database.',
-      'GitHub sync has been removed. Export a backup from Backup & transfer if you still want a file copy.',
-      'Colourless decks use an artifact brown instead of grey.',
-      'A deck that has a key card but no picture fetches its art the next time the Decks list or the deck page opens.',
-      'Home-screen shortcuts pick up the full-size logo.',
-      'Version history (this page) lives in the Help section of the menu.',
-      'The tabs along the bottom (or the side rail on a wide screen) stay in place while you are inside a deck, a player, the account or any other page; only the forms open on their own. The back button is still there.',
-      'On Android, pressing the back button on the first page of the installed app no longer leaves an empty screen.',
-      'A deck whose colours or key card were missing on one device (saved there by an older version of the app) is repaired by the next sync. Sync everything again from Account & sync if it was already synced.',
+      'The tabs along the bottom (or the side rail on a wide screen) stay put while you are inside a deck, a player, the account or any other page; only the forms open on their own. The back button is still there.',
     ],
   },
   {
-    version: '1.3.0',
+    version: '1.19.1',
     date: '2026-12-14',
-    title: 'Colour identity, key cards and a shared menu',
+    title: 'Decks repaired after a partial sync',
+    notes: [
+      'A deck whose colours or key card were missing on one device (saved there by an older version of the app) is repaired by the next sync. Account & sync has a button to sync everything again.',
+    ],
+  },
+  {
+    version: '1.19.0',
+    date: '2026-12-14',
+    title: 'Version history',
+    notes: ['This page: every release and what changed, in the Help section of the menu.'],
+  },
+  {
+    version: '1.18.1',
+    date: '2026-12-14',
+    title: 'Pictures and icons on phones',
+    notes: [
+      'A deck that has a key card but no picture fetches its art the next time the Decks list or the deck page opens.',
+      'Home-screen shortcuts pick up the full-size logo.',
+    ],
+  },
+  {
+    version: '1.18.0',
+    date: '2026-12-14',
+    title: 'Link codes to add a device',
+    notes: [
+      'Add a phone or another computer with a one-time link code shown on a device that is already signed in; no passkey transfer needed.',
+      'GitHub sync has been removed. Export a backup from Backup & transfer if you still want a file copy.',
+    ],
+  },
+  {
+    version: '1.17.1',
+    date: '2026-12-14',
+    title: 'Colourless decks in artifact brown',
+    notes: ['Colourless decks use an artifact brown instead of grey.'],
+  },
+  {
+    version: '1.17.0',
+    date: '2026-12-14',
+    title: 'Accounts on a shared sync server',
+    notes: [
+      'Sync goes through one shared server: create an account with a passkey and every device signed in to it shares the same data.',
+      'Each account has a row cap so one account cannot fill the shared database.',
+    ],
+  },
+  {
+    version: '1.16.1',
+    date: '2026-12-14',
+    title: 'Suggestion lists stay on top',
+    notes: ['Suggestion lists under a field are no longer painted over by what follows in the form.'],
+  },
+  {
+    version: '1.16.0',
+    date: '2026-12-14',
+    title: 'Sideboarding as card rows',
+    notes: ['Sideboarding is entered as card rows with Scryfall names, and the match form shows cards in and out.'],
+  },
+  {
+    version: '1.15.0',
+    date: '2026-12-14',
+    title: 'One menu on phone and desktop',
+    notes: [
+      'The phone header shows the app mark and a menu; the desktop side rail lists the same entries, including when sync last ran.',
+      'The sync pill sits at the bottom of the screen.',
+    ],
+  },
+  {
+    version: '1.14.1',
+    date: '2026-12-14',
+    title: 'Sync no longer fails on stale reads',
+    notes: ['GitHub sync no longer fails when it is served a cached, out-of-date copy of the data.'],
+  },
+  {
+    version: '1.14.0',
+    date: '2026-12-14',
+    title: 'Report an issue',
+    notes: ['Report an issue or suggestion straight from the menu.'],
+  },
+  {
+    version: '1.13.0',
+    date: '2026-12-14',
+    title: 'Colour identity and key cards',
     notes: [
       'Decks carry a colour identity (tap the pips) and a key card whose art becomes the deck picture; both fill in from Scryfall.',
       'Decks, players and opponent decks are ordered by when you last played them.',
-      'Sideboarding is entered as card rows with Scryfall names, and the match form shows cards in and out.',
-      'The phone header shows the app mark and a menu; the desktop side rail lists the same entries, including when sync last ran.',
-      'Suggestion lists float above the form instead of pushing it around.',
-      'Report an issue or suggestion straight from the menu.',
     ],
   },
   {
-    version: '1.2.0',
+    version: '1.12.0',
     date: '2026-12-14',
-    title: 'Works offline, installs on your phone, new look',
+    title: 'Paged match history',
+    notes: ['A deck’s match history is paged instead of one long list.'],
+  },
+  {
+    version: '1.11.0',
+    date: '2026-12-14',
+    title: 'New look',
     notes: [
-      'Install the web app on your home screen; it opens without a connection.',
-      'Opening the app in a second tab hands the data over instead of failing.',
-      'A responsive layout for phones, tablets and desktops, plus a new logo.',
-      'The deck banner leads with the current version’s record; match history is paged.',
-      'Deck stats are split by current version, and matches can be searched and filtered.',
-      'An opponent deck page shows your history against it, and match notes are kept per game.',
+      'A responsive layout for phones, tablets and desktops, and a new logo.',
+      'The deck banner leads with the current version’s record.',
     ],
+  },
+  {
+    version: '1.10.1',
+    date: '2026-12-14',
+    title: 'A second tab hands the data over',
+    notes: ['Opening the app in a second tab hands the data over instead of failing.'],
+  },
+  {
+    version: '1.10.0',
+    date: '2026-12-14',
+    title: 'Works offline, installs on your phone',
+    notes: ['Install the web app on your home screen; it opens without a connection.'],
+  },
+  {
+    version: '1.9.0',
+    date: '2026-12-14',
+    title: 'Stats by current version, match search',
+    notes: ['Deck stats are split by current version, and matches can be searched and filtered.'],
+  },
+  {
+    version: '1.8.0',
+    date: '2026-12-14',
+    title: 'Opponent deck pages and notes per game',
+    notes: ['An opponent deck page shows your history against it, and match notes are kept per game.'],
+  },
+  {
+    version: '1.7.0',
+    date: '2026-12-13',
+    title: 'Past sideboarding while logging',
+    notes: ['While logging a match, earlier sideboarding against the same opponent deck is shown.'],
+  },
+  {
+    version: '1.6.1',
+    date: '2026-12-13',
+    title: 'Suggestions float over the form',
+    notes: ['Suggestion lists float above the form instead of pushing it around.'],
+  },
+  {
+    version: '1.6.0',
+    date: '2026-12-13',
+    title: 'Decks start with their first version',
+    notes: ['Decks are created together with their first version, and versions can take minor numbers (v1.1).'],
+  },
+  {
+    version: '1.5.0',
+    date: '2026-12-13',
+    title: 'Format and archetype',
+    notes: ['Format and archetype pickers on the deck form.'],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-12-13',
+    title: 'Published as a web app',
+    notes: ['The app is published as a web app on GitHub Pages.'],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-12-13',
+    title: 'Sync between devices',
+    notes: ['Automatic sync between devices through GitHub, with row-level merging so edits on two devices combine instead of overwriting each other.'],
+  },
+  {
+    version: '1.2.0',
+    date: '2026-12-13',
+    title: 'Backup to a file',
+    notes: ['Export a backup file and restore it on another device.'],
   },
   {
     version: '1.1.0',
     date: '2026-12-13',
-    title: 'Sync between devices',
-    notes: [
-      'Automatic sync between devices with row-level merging, so edits on two devices combine instead of overwriting each other.',
-      'The app is published as a web app on GitHub Pages.',
-      'Decks are created together with their first version, and versions can take minor numbers (v1.1).',
-      'Format and archetype pickers on the deck form.',
-      'While logging a match, earlier sideboarding against the same opponent deck is shown.',
-    ],
+    title: 'Date picker and play/draw',
+    notes: ['A date picker and play/draw tracking on every match, with play versus draw in the analytics.'],
   },
   {
     version: '1.0.0',
@@ -128,9 +321,7 @@ export const RELEASES: readonly Release[] = [
     title: 'First release',
     notes: [
       'Decks with numbered versions, a sideboard guide per version and match results with game scores.',
-      'Date picker and play/draw tracking on every match.',
-      'Analytics per deck and version: win rate, record by opponent deck, play versus draw.',
-      'Backup to a file and restore on another device.',
+      'Analytics per deck and version: win rate and record by opponent deck.',
     ],
   },
 ];

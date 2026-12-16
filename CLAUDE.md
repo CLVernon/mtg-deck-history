@@ -32,12 +32,15 @@ User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
   is added, removed, moved or behaves differently), update the README in the
   same change so it still describes the app as shipped. Technical changes go
   in `docs/DEVELOPMENT.md`.
-- `lib/changelog.ts` is the in-app Version history. A user-visible change
-  gets a note there: add it to the newest release if that version has not
-  been published yet (same day, nothing announced), otherwise start a new
-  release, bump `APP_VERSION` and `version` in `app.json` and `package.json`
-  together (`npm version x.y.z --no-git-tag-version` does the last two) and
-  keep `tests/changelog.test.ts` passing.
+- `lib/changelog.ts` is the in-app Version history. Every user-visible
+  change is its own release: one feature or one fix per version, with only
+  the notes that belong to that change. Never add an unrelated note to an
+  existing release, even an unpublished same-day one; start the next
+  version instead. A feature or changed behaviour bumps the minor version,
+  a fix bumps the patch. Bump `APP_VERSION` and `version` in `app.json` and
+  `package.json` together (`npm version x.y.z --no-git-tag-version` does
+  the last two) and keep `tests/changelog.test.ts` passing. Purely
+  technical changes (docs, refactors, tests) get no release.
 
 ## Where things live
 
