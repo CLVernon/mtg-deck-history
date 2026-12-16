@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { compareVersionsDesc, nextVersionNumber, versionName, versionTitle } from '../lib/versions.ts';
+import { compareVersionsDesc, nextVersionNumber, versionName, versionTitle, versionsPlayed } from '../lib/versions.ts';
 
 describe('versions', () => {
+  it('lists the versions some matches were played with, once each, in order', () => {
+    assert.equal(
+      versionsPlayed([
+        { version_id: 3, version_number: 2, minor_number: 0 },
+        { version_id: 2, version_number: 1, minor_number: 1 },
+        { version_id: 3, version_number: 2, minor_number: 0 },
+      ]),
+      'v2, v1.1'
+    );
+    assert.equal(versionsPlayed([]), '');
+  });
+
   it('names versions with a point only for minor releases', () => {
     assert.equal(versionName({ version_number: 1, minor_number: 0 }), 'v1');
     assert.equal(versionName({ version_number: 1, minor_number: 1 }), 'v1.1');

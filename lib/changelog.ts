@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.31.0';
+export const APP_VERSION = '1.31.1';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.31.1',
+    date: '2026-12-16',
+    title: 'Version played on the deck page’s events',
+    notes: ['Each recent event on a deck’s page says which version of the deck you played there.'],
+  },
   {
     version: '1.31.0',
     date: '2026-12-16',

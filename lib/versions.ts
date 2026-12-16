@@ -32,3 +32,10 @@ export function nextVersionNumber(existing: VersionNumber[], kind: VersionKind):
   if (kind === 'major') return { version_number: latest.version_number + 1, minor_number: 0 };
   return { version_number: latest.version_number, minor_number: latest.minor_number + 1 };
 }
+
+/** The version(s) some matches were played with, in the order given (newest first from the repository): "v2" or "v2, v1.1". */
+export function versionsPlayed(matches: ({ version_id: number } & VersionNumber)[]): string {
+  const seen = new Map<number, string>();
+  for (const m of matches) if (!seen.has(m.version_id)) seen.set(m.version_id, versionName(m));
+  return [...seen.values()].join(', ');
+}

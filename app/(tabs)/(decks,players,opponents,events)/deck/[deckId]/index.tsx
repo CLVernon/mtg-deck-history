@@ -13,7 +13,7 @@ import { formatRecord, summarize } from '@/lib/analytics';
 import { formatDaySpan, groupEvents } from '@/lib/events';
 import { pageSlice } from '@/lib/paging';
 import { getDeck, listMatchesForDeck, listVersions } from '@/lib/repo';
-import { versionName, versionTitle } from '@/lib/versions';
+import { versionName, versionTitle, versionsPlayed } from '@/lib/versions';
 
 const MATCHES_PER_PAGE = 10;
 /** How many of the deck's latest events the deck page shows. */
@@ -164,7 +164,7 @@ export default function DeckScreen() {
             <ListItem
               key={e.id}
               title={e.label}
-              subtitle={formatDaySpan(e.first, e.last)}
+              subtitle={`${formatDaySpan(e.first, e.last)} · ${versionsPlayed(e.matches)}`}
               right={
                 <Text style={styles.eventRecord}>{formatRecord(e.record)}</Text>
               }
