@@ -20,9 +20,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.39.0';
+export const APP_VERSION = '1.40.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.40.0',
+    date: '2026-12-17',
+    title: 'The visual list while editing',
+    notes: [
+      'The new-deck and version forms show the deck list visually under the card rows, in the same columns by mana value, updating as you type. Legality and the companion check show there too.',
+      'Tap a card in it to see it large and add or remove a copy; the rows follow.',
+    ],
+  },
   {
     version: '1.39.0',
     date: '2026-12-17',

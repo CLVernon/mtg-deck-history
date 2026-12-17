@@ -104,7 +104,9 @@ stay tied to the exact list that earned them.
   short of the format's minimum (60, 40 for Limited, 100 for Commander) or
   the sideboard is over 15. **Paste a list instead** takes a text export
   from Moxfield, Arena, MTGO or plain "4 Card Name" lines and turns it
-  into rows. A link to the list on a deck site is optional.
+  into rows. Under the rows the list is shown visually, in the same
+  columns as the version page, as you type; tap a card there to add or
+  remove a copy. A link to the list on a deck site is optional.
 - A version's page shows the list in a **Visual** view laid out like
   MTGO: columns by mana value with the lands in their own column, each
   card as its picture stacked under the one above with its name and count
