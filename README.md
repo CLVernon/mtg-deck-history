@@ -112,7 +112,8 @@ stay tied to the exact list that earned them.
   card as its picture stacked under the one above with its name and count
   on a strip. Two checkboxes above the columns, remembered on the device,
   choose between one tile per card with its count and one tile per copy,
-  and whether the name strip is shown (off unless you turn it on). Tap a
+  and whether the name strip is shown (off unless you turn it on; a
+  single tile then carries its count in the top right). Tap a
   card to see it large. The card count, the average
   mana value, whether every card is legal in the deck's format (banned or
   not-legal cards are named) and the companion check sit with the

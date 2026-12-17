@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.43.0';
+export const APP_VERSION = '1.43.1';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.43.1',
+    date: '2026-12-17',
+    title: 'Count badge on the right',
+    notes: ['The count badge on a visual list tile sits in the top right corner instead of the top left.'],
+  },
   {
     version: '1.43.0',
     date: '2026-12-17',

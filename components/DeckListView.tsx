@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   strip: { position: 'absolute', left: 0, right: 0, top: 0, height: PEEK, justifyContent: 'center', paddingHorizontal: 4 },
   stripOnImage: { backgroundColor: 'rgba(0,0,0,0.7)' },
   stripText: { fontSize: 11, fontWeight: '600' },
-  badge: { position: 'absolute', left: 4, top: 4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.75)' },
+  badge: { position: 'absolute', right: 4, top: 4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.75)' },
   badgeText: { fontSize: 11, fontWeight: '700', color: '#fff' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   previewCard: { borderRadius: 16, padding: 16, gap: 8, alignItems: 'center', maxWidth: 360, width: '100%' },
