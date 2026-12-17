@@ -20,9 +20,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.41.0';
+export const APP_VERSION = '1.42.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.42.0',
+    date: '2026-12-17',
+    title: 'Visual list display options',
+    notes: [
+      'Two checkboxes above the visual deck list: “Each copy separately” draws every copy of a card as its own tile instead of one tile with a count, and “Card names” shows a name strip on each tile. Names are off unless you turn them on; a single tile carries a small count badge instead.',
+      'Both choices are remembered on the device and apply wherever the visual list is shown, the editor included.',
+    ],
+  },
   {
     version: '1.41.0',
     date: '2026-12-17',

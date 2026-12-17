@@ -140,3 +140,11 @@ export function costColumns(cards: ParsedCard[], lookup: CardLookup): CostColumn
     return { key: k, label: COLUMN_LABELS[k] ?? k, count: list.reduce((n, c) => n + c.quantity, 0), cards: list };
   });
 }
+
+export type Tile = { card: ParsedCard; /** 1-based copy number when each copy is its own tile, 0 for the one tile per card. */ copy: number };
+
+/** The tiles a column draws: one per card with its count, or one per copy. */
+export function tilesFor(cards: ParsedCard[], eachCopy: boolean): Tile[] {
+  if (!eachCopy) return cards.map((card) => ({ card, copy: 0 }));
+  return cards.flatMap((card) => Array.from({ length: Math.max(1, card.quantity) }, (_, i) => ({ card, copy: i + 1 })));
+}

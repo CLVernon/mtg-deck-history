@@ -175,6 +175,7 @@ lib/passkey.web.ts         WebAuthn via @simplewebauthn/browser; passkey.ts is t
 worker/                    The shared Cloudflare Worker (accounts, passkeys, rows) and D1 migrations
 lib/syncManager.ts         Automatic sync: debounce, foreground, status, merge + push
 lib/syncStore.ts           Sync settings and last-synced state (token in SecureStore)
+lib/preferences.ts         Display preferences kept on the device through the settings store (visual list tile mode, name strips), with a change bus so every `useBoolPreference` (hooks/usePreference.ts) stays in step; not synced
 lib/changes.ts             In-app change events that trigger sync and screen reloads
 lib/deckOptions.ts         Built-in format and archetype choices for the deck form
 lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and swatches (unit tested)

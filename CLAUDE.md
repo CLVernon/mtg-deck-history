@@ -117,6 +117,8 @@ assets/logo/    SVG sources for every icon
   the app works offline. Keep the Worker on
   Cloudflare's free tier: one request per sync, no polling, and no query
   that scans a user's rows on an ordinary sync.
+- **Display preferences** (lib/preferences.ts, `useBoolPreference`) live in
+  the device settings store, not the database: not synced, not in backups.
 - **Card data cache**: the `cards` table (lib/cardData.ts) is a local
   Scryfall cache keyed by the name as written in a list. It is not synced
   and not in backups, so it is exempt from the column rule above; anything

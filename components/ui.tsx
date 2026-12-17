@@ -387,6 +387,25 @@ export function Field({ label, hint, error, style, ...inputProps }: FieldProps) 
   );
 }
 
+/** A labelled checkbox: a box that fills with a tick, the label beside it. */
+export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={() => onChange(!checked)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      aria-checked={checked}
+      accessibilityLabel={label}
+      style={(state) => [styles.checkbox, pressFeedback(state)]}>
+      <RNView style={[styles.checkboxBox, { borderColor: checked ? theme.tint : theme.border, backgroundColor: checked ? theme.tint : theme.card }]}>
+        {checked ? <Text style={[styles.checkboxTick, { color: theme.onTint }]}>✓</Text> : null}
+      </RNView>
+      <Text style={styles.checkboxLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function Chip({
   label,
   selected,
@@ -540,6 +559,10 @@ export const styles = StyleSheet.create({
   inputFocused: { borderWidth: 1 },
   multiline: { minHeight: 88, textAlignVertical: 'top' },
   hint: { fontSize: 12 },
+  checkbox: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  checkboxBox: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  checkboxTick: { fontSize: 13, fontWeight: '700', lineHeight: 16 },
+  checkboxLabel: { fontSize: 14 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   chipText: { fontSize: 14, fontWeight: '500' },
   chipRow: { gap: 8, paddingVertical: 2 },

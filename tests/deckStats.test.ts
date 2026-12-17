@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { CardData } from '../lib/cardData.ts';
-import { averageManaValue, costColumns, groupByType, isLandType, legality, lookupIn, manaCurve, scryfallFormat, typeGroup } from '../lib/deckStats.ts';
+import { averageManaValue, costColumns, groupByType, isLandType, legality, lookupIn, manaCurve, scryfallFormat, tilesFor, typeGroup } from '../lib/deckStats.ts';
 
 const card = (name: string, type_line: string, mana_value: number, over: Partial<CardData> = {}): CardData => ({
   name_key: name.toLowerCase(),
@@ -103,5 +103,29 @@ describe('costColumns', () => {
     assert.equal(isLandType('Land Creature — Forest Dryad'), true);
     assert.equal(isLandType('Creature — Elemental // Land'), false);
     assert.equal(isLandType('Instant'), false);
+  });
+});
+
+describe('tilesFor', () => {
+  it('draws one tile per card, or one per copy', () => {
+    const cards = [
+      { quantity: 2, name: 'Blood Moon' },
+      { quantity: 1, name: 'Fury' },
+    ];
+    assert.deepEqual(
+      tilesFor(cards, false).map((t) => [t.card.name, t.copy]),
+      [
+        ['Blood Moon', 0],
+        ['Fury', 0],
+      ]
+    );
+    assert.deepEqual(
+      tilesFor(cards, true).map((t) => [t.card.name, t.copy]),
+      [
+        ['Blood Moon', 1],
+        ['Blood Moon', 2],
+        ['Fury', 1],
+      ]
+    );
   });
 });
