@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { CardData } from '../lib/cardData.ts';
-import { averageManaValue, groupByType, legality, lookupIn, manaCurve, scryfallFormat, totalPrice, typeGroup } from '../lib/deckStats.ts';
+import { averageManaValue, groupByType, legality, lookupIn, manaCurve, scryfallFormat, typeGroup } from '../lib/deckStats.ts';
 
 const card = (name: string, type_line: string, mana_value: number, over: Partial<CardData> = {}): CardData => ({
   name_key: name.toLowerCase(),
@@ -15,7 +15,6 @@ const card = (name: string, type_line: string, mana_value: number, over: Partial
   keywords: [],
   oracle_text: '',
   legalities: { modern: 'legal' },
-  price_usd: '',
   image_small: '',
   image_normal: '',
   fetched_at: 'now',
@@ -23,10 +22,10 @@ const card = (name: string, type_line: string, mana_value: number, over: Partial
 });
 const data = new Map(
   [
-    card('Ragavan', 'Legendary Creature — Monkey Pirate', 1, { legalities: { modern: 'banned' }, price_usd: '40' }),
-    card('Lightning Bolt', 'Instant', 1, { price_usd: '1.50' }),
+    card('Ragavan', 'Legendary Creature — Monkey Pirate', 1, { legalities: { modern: 'banned' } }),
+    card('Lightning Bolt', 'Instant', 1),
     card('Blood Moon', 'Enchantment', 3),
-    card('Mountain', 'Basic Land — Mountain', 0, { price_usd: '0.10' }),
+    card('Mountain', 'Basic Land — Mountain', 0),
     card('Fable', 'Enchantment — Saga // Enchantment Creature — Goblin', 3),
     card('Golem', 'Artifact Creature — Golem', 9),
   ].map((c) => [c.name_key, c])
@@ -81,9 +80,5 @@ describe('deck stats', () => {
     assert.equal(legality(main, lookup, 'Limited').format, null);
     assert.equal(scryfallFormat('EDH'), 'commander');
     assert.equal(scryfallFormat('My cube'), null);
-  });
-
-  it('adds up prices and counts unpriced cards', () => {
-    assert.deepEqual(totalPrice(main, lookup), { usd: 4 * 40 + 4 * 1.5 + 20 * 0.1, unpriced: 2 + 1 + 3 });
   });
 });

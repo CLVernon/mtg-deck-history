@@ -181,7 +181,7 @@ lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall 
 lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
 lib/events.ts              Events by id: `event_uid` on each match (legacy rows: name + day, casual by name), grouping, which event a new match joins, day formatting (unit tested)
 lib/cardData.ts            Scryfall card data as the app keeps it (parsing, matching a collection answer to the names asked for), cached in the local `cards` table, which is not synced or backed up (unit tested)
-lib/deckStats.ts           Type groups, mana curve, legality and price of a list from card data (unit tested)
+lib/deckStats.ts           Type groups, mana curve and legality of a list from card data (unit tested)
 lib/companion.ts           Finds companions in a sideboard and checks each one's rule against the main deck from card data; unknown cards count as unchecked (unit tested)
 lib/deckRules.ts           Deck size per format and the totals line under each list (unit tested)
 lib/decklistExport.ts      Deck list as plain text, file name, decklist.org registration-sheet link (unit tested)

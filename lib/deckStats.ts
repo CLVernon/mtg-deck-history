@@ -1,6 +1,6 @@
 /**
  * What a deck list looks like once its cards are known: grouped by type,
- * its mana curve, legality in the deck's format and a rough price. Pure;
+ * its mana curve and legality in the deck's format. Pure;
  * cards without data fall into an "Unknown" group and are left out of the
  * numbers that need them.
  */
@@ -107,16 +107,4 @@ export function legality(cards: ParsedCard[], lookup: CardLookup, format: string
 /** "banned", "restricted" or "not legal" for a Scryfall legality status. */
 export function describeStatus(status: string): string {
   return status === 'banned' ? 'banned' : status === 'restricted' ? 'restricted' : 'not legal';
-}
-
-/** Rough USD total of the cards with a price, and how many cards had none. */
-export function totalPrice(cards: ParsedCard[], lookup: CardLookup): { usd: number; unpriced: number } {
-  let usd = 0;
-  let unpriced = 0;
-  for (const c of cards) {
-    const price = Number(lookup(c.name)?.price_usd ?? '');
-    if (!lookup(c.name)?.price_usd || Number.isNaN(price)) unpriced += c.quantity;
-    else usd += price * c.quantity;
-  }
-  return { usd, unpriced };
 }

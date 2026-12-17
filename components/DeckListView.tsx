@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from '@/components/Themed';
 import type { CardData } from '@/lib/cardData';
 import { companionChecks, describeCompanionCheck, type CompanionCheck } from '@/lib/companion';
-import { averageManaValue, describeStatus, groupByType, legality, lookupIn, manaCurve, totalPrice, type TypeSection } from '@/lib/deckStats';
+import { averageManaValue, describeStatus, groupByType, legality, lookupIn, manaCurve, type TypeSection } from '@/lib/deckStats';
 import { countCards, type ParsedDecklist } from '@/lib/links';
 
 const PLURALS: Record<string, string> = {
@@ -31,7 +31,6 @@ export function DeckListView({ list, data, loading, format }: { list: ParsedDeck
   const lookup = lookupIn(data);
   const mainCount = countCards(list.main);
   const avg = averageManaValue(list.main, lookup);
-  const price = totalPrice([...list.main, ...list.sideboard], lookup);
   const legal = legality([...list.main, ...list.sideboard], lookup, format);
   const curve = manaCurve(list.main, lookup);
   const companions = companionChecks(list, lookup, format);
@@ -39,7 +38,6 @@ export function DeckListView({ list, data, loading, format }: { list: ParsedDeck
   const summary = [
     `${mainCount} ${mainCount === 1 ? 'card' : 'cards'}`,
     avg === null ? null : `average mana value ${avg.toFixed(1)}`,
-    price.usd > 0 ? `about $${Math.round(price.usd)}${price.unpriced > 0 ? ' (some unpriced)' : ''}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

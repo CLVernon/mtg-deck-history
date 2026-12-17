@@ -23,8 +23,6 @@ export type CardData = {
   oracle_text: string;
   /** Scryfall format key → "legal" | "not_legal" | "banned" | "restricted". */
   legalities: Record<string, string>;
-  /** Scryfall's USD price, or '' when it has none. */
-  price_usd: string;
   image_small: string;
   image_normal: string;
   /** ISO time the row was fetched. */
@@ -57,7 +55,6 @@ type RawCard = Face & {
   color_identity?: string[];
   keywords?: string[];
   legalities?: Record<string, string>;
-  prices?: { usd?: string | null };
   card_faces?: Face[];
 };
 
@@ -88,7 +85,6 @@ export function parseScryfallCard(raw: unknown, nameKey: string, fetchedAt: stri
     keywords: Array.isArray(card.keywords) ? card.keywords.filter((k): k is string => typeof k === 'string') : [],
     oracle_text: str(text),
     legalities,
-    price_usd: str(card.prices?.usd),
     image_small: str(images.small),
     image_normal: str(images.normal),
     fetched_at: fetchedAt,
@@ -120,7 +116,7 @@ export function matchCollection(requested: string[], found: unknown[], fetchedAt
   return out;
 }
 
-/** How old a cached row may be before prices and legalities are refreshed, in days. */
+/** How old a cached row may be before its legalities are refreshed, in days. */
 export const CARD_DATA_MAX_AGE_DAYS = 7;
 
 export function isStale(fetchedAt: string, now: Date): boolean {

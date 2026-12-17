@@ -16,7 +16,6 @@ const card = (name: string, type_line: string, mana_value: number, over: Partial
   keywords: [],
   oracle_text: '',
   legalities: {},
-  price_usd: '',
   image_small: '',
   image_normal: '',
   fetched_at: 'now',

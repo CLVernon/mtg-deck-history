@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.35.0';
+export const APP_VERSION = '1.36.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.36.0',
+    date: '2026-12-17',
+    title: 'No prices',
+    notes: ['The deck list no longer shows a price. Legality, types and pictures stay; card prices are not fetched or kept any more.'],
+  },
   {
     version: '1.35.0',
     date: '2026-12-17',

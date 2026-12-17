@@ -107,10 +107,10 @@ stay tied to the exact list that earned them.
   into rows. A link to the list on a deck site is optional.
 - A version's page shows the list in a **Visual** view: the cards as
   pictures grouped by type with a count on each, the mana curve, the
-  average mana value, a rough price, and whether every card is legal in
-  the deck's format (banned or not-legal cards are named). Card details
-  come from Scryfall the first time a list is opened with a connection and
-  are kept on the device; prices and legality refresh after a week. **Text**
+  average mana value, and whether every card is legal in the deck's
+  format (banned or not-legal cards are named). Card details come from
+  Scryfall the first time a list is opened with a connection and are kept
+  on the device; legality refreshes after a week. **Text**
   shows the plain list.
 - A companion in the sideboard (Lurrus, Yorion, Jegantha and the rest) is
   checked against the main deck: the list and the editor say whether it

@@ -636,9 +636,9 @@ export async function putCachedCards(db: SQLiteDatabase, cards: CardData[]): Pro
       const r = toRow(c);
       await db.runAsync(
         `INSERT OR REPLACE INTO cards
-          (name_key, name, type_line, mana_cost, mana_value, colors, color_identity, keywords, oracle_text, legalities, price_usd, image_small, image_normal, fetched_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        r.name_key, r.name, r.type_line, r.mana_cost, r.mana_value, r.colors, r.color_identity, r.keywords, r.oracle_text, r.legalities, r.price_usd, r.image_small, r.image_normal, r.fetched_at
+          (name_key, name, type_line, mana_cost, mana_value, colors, color_identity, keywords, oracle_text, legalities, image_small, image_normal, fetched_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        r.name_key, r.name, r.type_line, r.mana_cost, r.mana_value, r.colors, r.color_identity, r.keywords, r.oracle_text, r.legalities, r.image_small, r.image_normal, r.fetched_at
       );
     }
   });
