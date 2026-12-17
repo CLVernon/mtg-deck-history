@@ -111,7 +111,10 @@ stay tied to the exact list that earned them.
   format (banned or not-legal cards are named). Card details come from
   Scryfall the first time a list is opened with a connection and are kept
   on the device. Bans are announced on Mondays at 4pm UK time, so a list
-  opened after that is checked against Scryfall again. **Text**
+  opened after that is checked against Scryfall again. In the background
+  the app also fetches the cards of every list it holds, at start-up and
+  after a sync, so a list you have never opened on this device still
+  shows pictures, legality and the companion check offline. **Text**
   shows the plain list.
 - A companion in the sideboard (Lurrus, Yorion, Jegantha and the rest) is
   checked against the main deck: the list and the editor say whether it

@@ -20,9 +20,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.37.0';
+export const APP_VERSION = '1.38.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.38.0',
+    date: '2026-12-17',
+    title: 'Card details fetched ahead of time',
+    notes: [
+      'The app fetches the cards of every deck list it holds in the background, at start-up and after a sync, so a list you have not opened on this device yet still shows its pictures, legality and companion check when offline.',
+      'Nothing is fetched twice: only cards that are missing, or whose legality predates the last ban announcement, are asked for.',
+    ],
+  },
   {
     version: '1.37.0',
     date: '2026-12-17',

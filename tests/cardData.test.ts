@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cardKeys, fromRow, isStale, lastAnnouncement, matchCollection, parseScryfallCard, toRow } from '../lib/cardData.ts';
+import { cardKeys, collectCardKeys, fromRow, isStale, keysToFetch, lastAnnouncement, matchCollection, parseScryfallCard, toRow } from '../lib/cardData.ts';
 
 const bolt = {
   name: 'Lightning Bolt',
@@ -84,5 +84,27 @@ describe('card data', () => {
     assert.equal(isStale('2026-12-14T19:00:00Z', now), true); // fetched in the hour after it: Scryfall may not have caught up
     assert.equal(isStale('2026-12-14T19:00:00Z', new Date('2026-12-14T20:00:00Z')), false); // but not asked again the same evening
     assert.equal(isStale('garbage', now), true);
+  });
+});
+
+describe('cache warming helpers', () => {
+  it('collects every distinct name across deck lists', () => {
+    assert.deepEqual(collectCardKeys(['4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Wear // Tear', '4 lightning bolt\n1 Ragavan, Nimble Pilferer', '']), [
+      'lightning bolt',
+      'mountain',
+      'wear // tear',
+      'ragavan, nimble pilferer',
+    ]);
+  });
+
+  it('asks only for keys that are missing or stale', () => {
+    const now = new Date('2026-12-16T12:00:00Z');
+    const fresh = parseScryfallCard(bolt, 'lightning bolt', '2026-12-15T19:00:00Z')!;
+    const stale = parseScryfallCard({ ...bolt, name: 'Mountain' }, 'mountain', '2026-12-01T00:00:00Z')!;
+    const cached = new Map([
+      [fresh.name_key, fresh],
+      [stale.name_key, stale],
+    ]);
+    assert.deepEqual(keysToFetch(['lightning bolt', 'mountain', 'ragavan'], cached, now), ['mountain', 'ragavan']);
   });
 });

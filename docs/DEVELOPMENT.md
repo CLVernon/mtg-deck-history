@@ -159,7 +159,8 @@ components/                UI primitives, forms, stats widgets, side rail, deck 
 hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
 hooks/useBreakpoint.ts     Current window size class (compact / medium / wide)
 hooks/useKeyCardArt.ts     Runs the key-card art backfill for a screen's decks and reloads it when art was saved
-hooks/useCardData.ts       Card data for a list of names: the local cache first, then Scryfall's collection endpoint for the rest (75 names a request), stored for next time
+hooks/useCardData.ts       Card data for a list of names: the local cache first, then lib/cardCache.ts for the rest
+lib/cardCache.ts           The fetch-and-store loop (Scryfall's collection endpoint, 75 names a request, a pause between requests) and `warmCardCache`, which fills the cache for every deck list on the device; `components/CardCacheWarmer.tsx` runs it at start-up and after a sync or import
 lib/layout.ts              Breakpoints and grid column maths (unit tested)
 lib/accent.ts              Per-deck accent colour from the deck name (unit tested)
 lib/db.ts                  SQLite schema and migrations

@@ -628,6 +628,12 @@ export async function getCachedCards(db: SQLiteDatabase, nameKeys: string[]): Pr
   return out;
 }
 
+/** Every non-empty deck list on the device, for warming the card cache. */
+export async function listDecklists(db: SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ decklist: string }>("SELECT decklist FROM deck_versions WHERE decklist <> ''");
+  return rows.map((r) => r.decklist);
+}
+
 /** Stores (or refreshes) card rows. A cache write: no change event, nothing to sync. */
 export async function putCachedCards(db: SQLiteDatabase, cards: CardData[]): Promise<void> {
   if (cards.length === 0) return;

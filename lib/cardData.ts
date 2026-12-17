@@ -6,6 +6,7 @@
  * in lib/scryfall.ts and storage in lib/repo.ts.
  */
 import { normalizeKey } from './analytics';
+import { parseDecklist } from './links';
 
 export type CardData = {
   /** The name as the user wrote it (lower-cased, spacing collapsed): what a list line is looked up by. */
@@ -155,4 +156,25 @@ export function isStale(fetchedAt: string, now: Date): boolean {
   const cutoff = lastAnnouncement(now).getTime();
   if (t < cutoff) return true;
   return t < cutoff + SETTLE_MS && now.getTime() >= cutoff + SETTLE_MS;
+}
+
+/** Every distinct name key in a set of deck lists (main decks and sideboards), in first-seen order. */
+export function collectCardKeys(decklists: readonly string[]): string[] {
+  const keys = new Set<string>();
+  for (const text of decklists) {
+    const list = parseDecklist(text);
+    for (const c of [...list.main, ...list.sideboard]) {
+      const k = normalizeKey(c.name);
+      if (k !== '') keys.add(k);
+    }
+  }
+  return [...keys];
+}
+
+/** The keys that need a Scryfall lookup: not in the cache, or stale. */
+export function keysToFetch(keys: readonly string[], cached: ReadonlyMap<string, CardData>, now: Date): string[] {
+  return keys.filter((k) => {
+    const row = cached.get(k);
+    return !row || isStale(row.fetched_at, now);
+  });
 }

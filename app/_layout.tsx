@@ -6,6 +6,7 @@ import { Suspense, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
 
+import { CardCacheWarmer } from '@/components/CardCacheWarmer';
 import { DatabaseGate } from '@/components/DatabaseGate';
 import { SyncController } from '@/components/SyncController';
 import { Text } from '@/components/Themed';
@@ -65,6 +66,7 @@ export default function RootLayout() {
       <DatabaseGate>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
           <SyncController />
+          <CardCacheWarmer />
           <RootLayoutNav />
         </SQLiteProvider>
       </DatabaseGate>
