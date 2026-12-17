@@ -2,6 +2,7 @@ import { Image, StyleSheet, View } from 'react-native';
 
 import { Text, useTheme } from '@/components/Themed';
 import type { CardData } from '@/lib/cardData';
+import { companionChecks, describeCompanionCheck, type CompanionCheck } from '@/lib/companion';
 import { averageManaValue, describeStatus, groupByType, legality, lookupIn, manaCurve, totalPrice, type TypeSection } from '@/lib/deckStats';
 import { countCards, type ParsedDecklist } from '@/lib/links';
 
@@ -22,7 +23,8 @@ const PLURALS: Record<string, string> = {
  * A deck list as pictures: a summary line, legality in the deck's format,
  * the mana curve, then the main deck by card type and the sideboard, each
  * card as its Scryfall image with a count. Cards Scryfall has not answered
- * for yet (or does not know) are listed by name.
+ * for yet (or does not know) are listed by name. A companion in the
+ * sideboard gets a line saying whether the main deck follows its rule.
  */
 export function DeckListView({ list, data, loading, format }: { list: ParsedDecklist; data: ReadonlyMap<string, CardData>; loading: boolean; format: string }) {
   const theme = useTheme();
@@ -32,6 +34,7 @@ export function DeckListView({ list, data, loading, format }: { list: ParsedDeck
   const price = totalPrice([...list.main, ...list.sideboard], lookup);
   const legal = legality([...list.main, ...list.sideboard], lookup, format);
   const curve = manaCurve(list.main, lookup);
+  const companions = companionChecks(list, lookup, format);
   const peak = Math.max(1, ...curve.map((b) => b.count));
   const summary = [
     `${mainCount} ${mainCount === 1 ? 'card' : 'cards'}`,
@@ -60,6 +63,11 @@ export function DeckListView({ list, data, loading, format }: { list: ParsedDeck
           <Text style={[styles.legality, { color: theme.good }]}>{format} legal</Text>
         ) : null
       ) : null}
+      {companions.map((c) => (
+        <Text key={c.name} style={[styles.legality, { color: companionColor(c, theme) }]}>
+          {describeCompanionCheck(c)}
+        </Text>
+      ))}
       {curve.some((b) => b.count > 0) ? (
         <View style={styles.curve} accessibilityLabel={`Mana curve: ${curve.map((b) => `${b.label}: ${b.count}`).join(', ')}`}>
           {curve.map((b) => (
@@ -83,6 +91,11 @@ export function DeckListView({ list, data, loading, format }: { list: ParsedDeck
       ) : null}
     </View>
   );
+}
+
+/** Green when the companion works, red when a card breaks its rule, muted while cards are still unknown. */
+export function companionColor(check: CompanionCheck, theme: { good: string; bad: string; textSecondary: string }): string {
+  return check.status === 'ok' ? theme.good : check.status === 'broken' ? theme.bad : theme.textSecondary;
 }
 
 function Section({ title, section, data }: { title: string; section: TypeSection; data: ReadonlyMap<string, CardData> }) {

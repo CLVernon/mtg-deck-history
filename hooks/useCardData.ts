@@ -21,9 +21,10 @@ export type CardDataState = {
  * Card data for a list of names: what the local cache has at once, then
  * whatever Scryfall knows about the rest (and refreshes rows older than a
  * week), stored for next time. Quiet when offline: the map just stays
- * short.
+ * short. `debounceMs` delays the network lookups, for a list being typed.
  */
-export function useCardData(names: readonly string[]): CardDataState {
+export function useCardData(names: readonly string[], options: { debounceMs?: number } = {}): CardDataState {
+  const debounceMs = options.debounceMs ?? 0;
   const db = useSQLiteContext();
   const [data, setData] = useState<Map<string, CardData>>(() => new Map());
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,11 @@ export function useCardData(names: readonly string[]): CardDataState {
         setData(map);
         const now = new Date();
         const missing = keys.filter((k) => (!map.has(k) || isStale(map.get(k)!.fetched_at, now)) && !unresolved.has(k));
+        if (missing.length > 0 && debounceMs > 0) {
+          // While a list is being typed, wait for a pause before asking Scryfall.
+          await new Promise((resolve) => setTimeout(resolve, debounceMs));
+          if (cancelled) return;
+        }
         for (let i = 0; i < missing.length; i += COLLECTION_CHUNK) {
           const chunk = missing.slice(i, i + COLLECTION_CHUNK);
           let found: CardData[];
@@ -66,7 +72,7 @@ export function useCardData(names: readonly string[]): CardDataState {
       cancelled = true;
       controller.abort();
     };
-  }, [db, wanted]);
+  }, [db, debounceMs, wanted]);
 
   return { data, loading };
 }

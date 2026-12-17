@@ -2,13 +2,17 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CardListEditor } from '@/components/CardListEditor';
+import { companionColor } from '@/components/DeckListView';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Field } from '@/components/ui';
 import { parseCardLines, formatCardLines, type CardLine } from '@/lib/cardLines';
+import { companionChecks, describeCompanionCheck } from '@/lib/companion';
 import { formatDecklist } from '@/lib/decklistExport';
 import { deckSizeRule, describeDeckSize } from '@/lib/deckRules';
+import { lookupIn } from '@/lib/deckStats';
 import { countCards, parseDecklist, type ParsedCard } from '@/lib/links';
 import type { VersionInput } from '@/lib/types';
+import { useCardData } from '@/hooks/useCardData';
 
 export type VersionDraft = VersionInput;
 
@@ -42,6 +46,9 @@ export function VersionFields({
   const theme = useTheme();
   const parsed = useMemo(() => parseDecklist(value.decklist), [value.decklist]);
   const size = describeDeckSize(countCards(parsed.main), countCards(parsed.sideboard), deckSizeRule(format));
+  const cardNames = useMemo(() => [...parsed.main, ...parsed.sideboard].map((c) => c.name), [parsed]);
+  const cards = useCardData(cardNames, { debounceMs: 800 });
+  const companions = companionChecks(parsed, lookupIn(cards.data), format);
   // The row editors keep their own rows; bumping this resets them from the text (after a paste).
   const [revision, setRevision] = useState(0);
   const [pasting, setPasting] = useState(false);
@@ -121,6 +128,11 @@ export function VersionFields({
         total={size.side}
       />
       {!size.sideOk ? <Text style={[styles.warn, { color: theme.warning }]}>{size.side}</Text> : null}
+      {companions.map((c) => (
+        <Text key={c.name} style={[styles.warn, { color: companionColor(c, theme) }]}>
+          {describeCompanionCheck(c)}
+        </Text>
+      ))}
       {showNotes ? (
         <Field label="Notes" value={value.notes} onChangeText={(notes) => set({ notes })} placeholder="Why these changes?" multiline />
       ) : null}

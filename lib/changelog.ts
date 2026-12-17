@@ -20,9 +20,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.34.0';
+export const APP_VERSION = '1.35.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.35.0',
+    date: '2026-12-17',
+    title: 'Companion check',
+    notes: [
+      'A companion in the sideboard is checked against the main deck. The version page and the list editor say whether it can be your companion and name the cards that break its rule.',
+      'Gyruda, Jegantha, Kaheera, Keruga, Lurrus, Lutri, Obosh, Umori, Yorion and Zirda are covered; Yorion’s line says how many cards the deck still needs.',
+    ],
+  },
   {
     version: '1.34.0',
     date: '2026-12-17',

@@ -112,6 +112,10 @@ stay tied to the exact list that earned them.
   come from Scryfall the first time a list is opened with a connection and
   are kept on the device; prices and legality refresh after a week. **Text**
   shows the plain list.
+- A companion in the sideboard (Lurrus, Yorion, Jegantha and the rest) is
+  checked against the main deck: the list and the editor say whether it
+  can be your companion and name the cards that break its rule, or how
+  many cards a Yorion deck still needs.
 - A new version can copy the previous version's sideboard guide as a
   starting point.
 - A version with a deck list offers **Copy list** (the plain text every
