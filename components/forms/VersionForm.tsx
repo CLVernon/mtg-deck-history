@@ -11,6 +11,7 @@ import { VersionFields, emptyVersionDraft } from './VersionFields';
 
 export function VersionForm({
   initial,
+  startFrom,
   existingVersions,
   previousVersionLabel,
   format = '',
@@ -18,6 +19,8 @@ export function VersionForm({
   submitLabel,
 }: {
   initial?: VersionInput;
+  /** For a new version: what the draft starts with, such as the previous version's deck list. */
+  startFrom?: Partial<VersionInput>;
   /** The deck's format, for the expected deck size. */
   format?: string;
   /** For a new version: the deck's current versions, used to offer major vs minor numbering. */
@@ -28,7 +31,7 @@ export function VersionForm({
   submitLabel: string;
 }) {
   const theme = useTheme();
-  const [draft, setDraft] = useState<VersionInput>(initial ?? emptyVersionDraft());
+  const [draft, setDraft] = useState<VersionInput>(initial ?? { ...emptyVersionDraft(), ...startFrom });
   const [kind, setKind] = useState<VersionKind>('minor');
   const [copyGuide, setCopyGuide] = useState(true);
   const [saving, setSaving] = useState(false);

@@ -129,7 +129,8 @@ stay tied to the exact list that earned them.
   checked against the main deck: the list and the editor say whether it
   can be your companion and name the cards that break its rule, or how
   many cards a Yorion deck still needs.
-- A new version can copy the previous version's sideboard guide as a
+- A new version starts with the previous version's deck list already in
+  the rows, ready to tweak, and can copy its sideboard guide as a
   starting point.
 - A version with a deck list offers **Copy list** (the plain text every
   deck site, Arena and MTGO import), **Download .txt** (the share sheet on

@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.45.1';
+export const APP_VERSION = '1.46.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.46.0',
+    date: '2026-12-17',
+    title: 'New versions start from the last list',
+    notes: ['A new version’s form starts with the previous version’s deck list already filled in, main deck and sideboard, so a few swaps are all that is left to do.'],
+  },
   {
     version: '1.45.1',
     date: '2026-12-17',

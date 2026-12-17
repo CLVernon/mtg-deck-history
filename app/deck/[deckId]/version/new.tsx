@@ -24,6 +24,7 @@ export default function NewVersionScreen() {
       <VersionForm
         submitLabel="Create version"
         format={deck?.format ?? ''}
+        startFrom={previous ? { decklist: previous.decklist } : undefined}
         existingVersions={versions}
         previousVersionLabel={previous ? previousLabel : undefined}
         onSubmit={async (input, { copyGuide, kind }) => {
