@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { cardKeys, fromRow, isStale, matchCollection, parseScryfallCard, toRow } from '../lib/cardData.ts';
+import { cardKeys, fromRow, isStale, lastAnnouncement, matchCollection, parseScryfallCard, toRow } from '../lib/cardData.ts';
 
 const bolt = {
   name: 'Lightning Bolt',
@@ -60,11 +60,29 @@ describe('card data', () => {
     );
   });
 
-  it('round-trips through a stored row and knows when a row is stale', () => {
+  it('round-trips through a stored row', () => {
     const b = parseScryfallCard(bolt, 'lightning bolt', '2026-12-01T00:00:00Z')!;
     assert.deepEqual(fromRow(toRow(b)), b);
-    assert.equal(isStale(b.fetched_at, new Date('2026-12-17T00:00:00Z')), true);
-    assert.equal(isStale(b.fetched_at, new Date('2026-12-03T00:00:00Z')), false);
-    assert.equal(isStale('garbage', new Date()), true);
+  });
+
+  it('finds the last Monday 18:00 UK time, in winter and in summer', () => {
+    assert.equal(lastAnnouncement(new Date('2026-12-16T12:00:00Z')).toISOString(), '2026-12-14T18:00:00.000Z');
+    assert.equal(lastAnnouncement(new Date('2026-12-14T17:59:00Z')).toISOString(), '2026-12-07T18:00:00.000Z');
+    assert.equal(lastAnnouncement(new Date('2026-12-14T18:00:00Z')).toISOString(), '2026-12-14T18:00:00.000Z');
+    assert.equal(lastAnnouncement(new Date('2026-12-20T23:59:00Z')).toISOString(), '2026-12-14T18:00:00.000Z');
+    // British Summer Time: 18:00 in London is 17:00 UTC.
+    assert.equal(lastAnnouncement(new Date('2026-07-08T12:00:00Z')).toISOString(), '2026-07-06T17:00:00.000Z');
+    // The Wednesday after the clocks go back (25 October 2026): the previous Monday was still summer time.
+    assert.equal(lastAnnouncement(new Date('2026-10-21T12:00:00Z')).toISOString(), '2026-10-19T17:00:00.000Z');
+    assert.equal(lastAnnouncement(new Date('2026-10-28T12:00:00Z')).toISOString(), '2026-10-26T18:00:00.000Z');
+  });
+
+  it('marks a row stale after each announcement, and once more the day after a fetch made just after one', () => {
+    const now = new Date('2026-12-16T12:00:00Z'); // Wednesday
+    assert.equal(isStale('2026-12-10T12:00:00Z', now), true); // before Monday's announcement
+    assert.equal(isStale('2026-12-15T19:00:00Z', now), false); // fetched more than a day after it
+    assert.equal(isStale('2026-12-14T19:00:00Z', now), true); // fetched in the hour after it: Scryfall may not have caught up
+    assert.equal(isStale('2026-12-14T19:00:00Z', new Date('2026-12-14T20:00:00Z')), false); // but not asked again the same evening
+    assert.equal(isStale('garbage', now), true);
   });
 });

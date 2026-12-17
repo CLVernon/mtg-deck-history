@@ -110,7 +110,8 @@ stay tied to the exact list that earned them.
   average mana value, and whether every card is legal in the deck's
   format (banned or not-legal cards are named). Card details come from
   Scryfall the first time a list is opened with a connection and are kept
-  on the device; legality refreshes after a week. **Text**
+  on the device. Bans are announced on Mondays at 4pm UK time, so a list
+  opened after that is checked against Scryfall again. **Text**
   shows the plain list.
 - A companion in the sideboard (Lurrus, Yorion, Jegantha and the rest) is
   checked against the main deck: the list and the editor say whether it

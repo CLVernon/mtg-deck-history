@@ -20,9 +20,17 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.36.0';
+export const APP_VERSION = '1.37.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.37.0',
+    date: '2026-12-17',
+    title: 'Legality follows the Monday announcements',
+    notes: [
+      'Bans are announced on Mondays at 4pm UK time. Card legality is now refreshed from Scryfall the next time a list is opened after an announcement, instead of once a week from whenever it was first looked up.',
+    ],
+  },
   {
     version: '1.36.0',
     date: '2026-12-17',

@@ -116,11 +116,43 @@ export function matchCollection(requested: string[], found: unknown[], fetchedAt
   return out;
 }
 
-/** How old a cached row may be before its legalities are refreshed, in days. */
-export const CARD_DATA_MAX_AGE_DAYS = 7;
+/**
+ * Banned-and-restricted announcements land on Mondays at 4pm UK time, and
+ * Scryfall's legalities follow within hours. A cached row is good until the
+ * next announcement; this is the hour (UK time) after which rows fetched
+ * before it are refreshed.
+ */
+export const ANNOUNCEMENT = { weekday: 1, hour: 18, zone: 'Europe/London' } as const;
+/** Rows fetched within this long after an announcement are looked up once more after it, in case Scryfall was still catching up. */
+export const SETTLE_MS = 24 * 3600000;
 
+/** The offset of a time zone's wall clock from UTC at an instant, in ms (positive east of UTC); 0 when the runtime cannot say. */
+function zoneOffsetMs(date: Date, zone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(date);
+    const n = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+    return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour') % 24, n('minute'), n('second')) - date.getTime();
+  } catch {
+    return 0;
+  }
+}
+
+/** The most recent announcement cut-off (Monday 18:00 UK time) at or before `now`. */
+export function lastAnnouncement(now: Date): Date {
+  const wall = new Date(now.getTime() + zoneOffsetMs(now, ANNOUNCEMENT.zone)); // UK wall-clock time, read through the UTC getters
+  const daysSinceMonday = (wall.getUTCDay() + 7 - ANNOUNCEMENT.weekday) % 7;
+  let candidate = Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() - daysSinceMonday, ANNOUNCEMENT.hour);
+  if (candidate > wall.getTime()) candidate -= 7 * 86400000;
+  // Back from wall-clock time to an instant, with the offset in force at that moment (it can differ from now's across a clock change).
+  const roughInstant = candidate - zoneOffsetMs(now, ANNOUNCEMENT.zone);
+  return new Date(candidate - zoneOffsetMs(new Date(roughInstant), ANNOUNCEMENT.zone));
+}
+
+/** Whether a cached row should be refreshed: it predates the last announcement, or was fetched in the day after it and that day has passed. */
 export function isStale(fetchedAt: string, now: Date): boolean {
   const t = Date.parse(fetchedAt);
   if (Number.isNaN(t)) return true;
-  return now.getTime() - t > CARD_DATA_MAX_AGE_DAYS * 86400000;
+  const cutoff = lastAnnouncement(now).getTime();
+  if (t < cutoff) return true;
+  return t < cutoff + SETTLE_MS && now.getTime() >= cutoff + SETTLE_MS;
 }
