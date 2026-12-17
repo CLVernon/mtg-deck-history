@@ -20,7 +20,7 @@ export default function NewVersionScreen() {
   const previousLabel = previous && previous.guide_count > 0 ? versionName(previous) : null;
 
   return (
-    <Screen width="narrow">
+    <Screen width="default">
       <VersionForm
         submitLabel="Create version"
         format={deck?.format ?? ''}

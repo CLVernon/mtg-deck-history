@@ -10,6 +10,7 @@ import { formatDecklist } from '@/lib/decklistExport';
 import { deckSizeRule, describeDeckSize } from '@/lib/deckRules';
 import { countCards, parseDecklist, type ParsedCard } from '@/lib/links';
 import type { VersionInput } from '@/lib/types';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCardData } from '@/hooks/useCardData';
 
 export type VersionDraft = VersionInput;
@@ -23,8 +24,9 @@ const toCard = (l: CardLine): ParsedCard => ({ quantity: l.count, name: l.name }
  * The fields that describe one deck version; shared by the version form and
  * the new-deck form. The deck list is edited as card rows (main deck and
  * sideboard, Scryfall names) and stored as the plain text format; a pasted
- * list can replace the rows. Under the rows the list is shown visually as
- * it is typed, and tapping a card there changes its count.
+ * list can replace the rows. The list is shown visually as it is typed,
+ * beside the rows (under them on a phone), and tapping a card there
+ * changes its count.
  */
 export function VersionFields({
   value,
@@ -43,6 +45,7 @@ export function VersionFields({
   autoFocusLabel?: boolean;
 }) {
   const theme = useTheme();
+  const bp = useBreakpoint();
   const parsed = useMemo(() => parseDecklist(value.decklist), [value.decklist]);
   const size = describeDeckSize(countCards(parsed.main), countCards(parsed.sideboard), deckSizeRule(format));
   const cardNames = useMemo(() => [...parsed.main, ...parsed.sideboard].map((c) => c.name), [parsed]);
@@ -52,12 +55,20 @@ export function VersionFields({
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const set = (patch: Partial<VersionDraft>) => onChange({ ...value, ...patch });
-  const setMain = (text: string) => set({ decklist: formatDecklist({ main: parseCardLines(text).map(toCard), sideboard: parsed.sideboard }) });
-  const setSide = (text: string) => set({ decklist: formatDecklist({ main: parsed.main, sideboard: parseCardLines(text).map(toCard) }) });
+  const setMain = (text: string) =>
+    set({ decklist: formatDecklist({ main: parseCardLines(text).map(toCard), sideboard: parsed.sideboard }) });
+  const setSide = (text: string) =>
+    set({ decklist: formatDecklist({ main: parsed.main, sideboard: parseCardLines(text).map(toCard) }) });
   /** A count change from the visual list: the rows are rebuilt from the text afterwards. */
   const changeCount = (section: ListSection, name: string, delta: number) => {
-    const bump = (list: ParsedCard[]) => list.map((c) => (c.name === name ? { ...c, quantity: c.quantity + delta } : c)).filter((c) => c.quantity > 0);
-    set({ decklist: formatDecklist({ main: section === 'main' ? bump(parsed.main) : parsed.main, sideboard: section === 'sideboard' ? bump(parsed.sideboard) : parsed.sideboard }) });
+    const bump = (list: ParsedCard[]) =>
+      list.map((c) => (c.name === name ? { ...c, quantity: c.quantity + delta } : c)).filter((c) => c.quantity > 0);
+    set({
+      decklist: formatDecklist({
+        main: section === 'main' ? bump(parsed.main) : parsed.main,
+        sideboard: section === 'sideboard' ? bump(parsed.sideboard) : parsed.sideboard,
+      }),
+    });
     setRevision((r) => r + 1);
   };
   const usePasted = () => {
@@ -110,39 +121,51 @@ export function VersionFields({
       ) : (
         <Button title="Paste a list instead" variant="ghost" onPress={() => setPasting(true)} />
       )}
-      <CardListEditor
-        key={`main-${revision}`}
-        label="Main deck"
-        value={formatCardLines(parsed.main.map(toLine), '')}
-        onChange={setMain}
-        sign=""
-        maxCount={99}
-        placeholder="Add a card"
-        total={size.main}
-      />
-      {!size.mainOk && parsed.main.length > 0 ? <Text style={[styles.warn, { color: theme.warning }]}>{size.main}</Text> : null}
-      <CardListEditor
-        key={`side-${revision}`}
-        label="Sideboard"
-        value={formatCardLines(parsed.sideboard.map(toLine), '')}
-        onChange={setSide}
-        sign=""
-        maxCount={99}
-        placeholder="Add a sideboard card"
-        total={size.side}
-      />
-      {!size.sideOk ? <Text style={[styles.warn, { color: theme.warning }]}>{size.side}</Text> : null}
-      {parsed.main.length + parsed.sideboard.length > 0 ? (
-        <View style={styles.visual}>
-          <Text muted style={styles.visualLabel}>
-            Visual · tap a card to change its count
-          </Text>
-          <DeckListStats list={parsed} data={cards.data} loading={cards.loading} format={format} />
-          <DeckListView list={parsed} data={cards.data} onChangeCount={changeCount} />
+      <View style={bp.compact ? styles.stacked : styles.sideBySide}>
+        <View style={bp.compact ? styles.stackedPane : styles.rowsPane}>
+          <CardListEditor
+            key={`main-${revision}`}
+            label="Main deck"
+            value={formatCardLines(parsed.main.map(toLine), '')}
+            onChange={setMain}
+            sign=""
+            maxCount={99}
+            placeholder="Add a card"
+            total={size.main}
+          />
+          {!size.mainOk && parsed.main.length > 0 ? (
+            <Text style={[styles.warn, { color: theme.warning }]}>{size.main}</Text>
+          ) : null}
+          <CardListEditor
+            key={`side-${revision}`}
+            label="Sideboard"
+            value={formatCardLines(parsed.sideboard.map(toLine), '')}
+            onChange={setSide}
+            sign=""
+            maxCount={99}
+            placeholder="Add a sideboard card"
+            total={size.side}
+          />
+          {!size.sideOk ? <Text style={[styles.warn, { color: theme.warning }]}>{size.side}</Text> : null}
         </View>
-      ) : null}
+        {parsed.main.length + parsed.sideboard.length > 0 ? (
+          <View style={[styles.visual, bp.compact ? styles.stackedPane : styles.visualPane]}>
+            <Text muted style={styles.visualLabel}>
+              Visual · tap a card to change its count
+            </Text>
+            <DeckListStats list={parsed} data={cards.data} loading={cards.loading} format={format} />
+            <DeckListView list={parsed} data={cards.data} onChangeCount={changeCount} />
+          </View>
+        ) : null}
+      </View>
       {showNotes ? (
-        <Field label="Notes" value={value.notes} onChangeText={(notes) => set({ notes })} placeholder="Why these changes?" multiline />
+        <Field
+          label="Notes"
+          value={value.notes}
+          onChangeText={(notes) => set({ notes })}
+          placeholder="Why these changes?"
+          multiline
+        />
       ) : null}
     </>
   );
@@ -154,5 +177,10 @@ const styles = StyleSheet.create({
   pasteButtons: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   warn: { fontSize: 13, fontWeight: '600', marginTop: -6 },
   visual: { gap: 10 },
+  stacked: { gap: 16 },
+  stackedPane: {},
+  sideBySide: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  rowsPane: { width: 380, gap: 16 },
+  visualPane: { flex: 1, minWidth: 0 },
   visualLabel: { fontSize: 13, fontWeight: '500' },
 });

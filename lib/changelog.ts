@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.42.0';
+export const APP_VERSION = '1.43.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.43.0',
+    date: '2026-12-17',
+    title: 'Visual list beside the rows',
+    notes: ['When editing a deck list on a tablet or desktop, the visual list sits to the right of the card rows instead of under them, and the form uses the wider page. On a phone it stays underneath.'],
+  },
   {
     version: '1.42.0',
     date: '2026-12-17',

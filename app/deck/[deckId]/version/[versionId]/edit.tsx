@@ -34,7 +34,7 @@ export default function EditVersionScreen() {
   };
 
   return (
-    <Screen width="narrow">
+    <Screen width="default">
       <VersionForm
         initial={version}
         format={data?.deck?.format ?? ''}

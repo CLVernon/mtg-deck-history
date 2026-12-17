@@ -1,6 +1,6 @@
 {
   "name": "mtg-deck-history",
-  "version": "1.42.0",
+  "version": "1.43.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-community/datetimepicker": "^9.2.1",

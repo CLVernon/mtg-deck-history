@@ -18,7 +18,7 @@ export default function NewDeckScreen() {
   if (!suggestions) return <Loading />;
 
   return (
-    <Screen width="narrow">
+    <Screen width="default">
       <Text muted>Add a deck and its starting list. Log matches against it and add versions as the list changes.</Text>
       <DeckForm
         submitLabel="Create deck"
