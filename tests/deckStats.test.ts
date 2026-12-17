@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { CardData } from '../lib/cardData.ts';
-import { averageManaValue, groupByType, legality, lookupIn, manaCurve, scryfallFormat, typeGroup } from '../lib/deckStats.ts';
+import { averageManaValue, costColumns, groupByType, isLandType, legality, lookupIn, manaCurve, scryfallFormat, typeGroup } from '../lib/deckStats.ts';
 
 const card = (name: string, type_line: string, mana_value: number, over: Partial<CardData> = {}): CardData => ({
   name_key: name.toLowerCase(),
@@ -80,5 +80,28 @@ describe('deck stats', () => {
     assert.equal(legality(main, lookup, 'Limited').format, null);
     assert.equal(scryfallFormat('EDH'), 'commander');
     assert.equal(scryfallFormat('My cube'), null);
+  });
+});
+
+describe('costColumns', () => {
+  it('lays the deck out by mana value with lands and unknown cards last, each column by type then name', () => {
+    const columns = costColumns([...main, { quantity: 1, name: 'Fable' }, { quantity: 1, name: 'Bolt Two' }], lookup);
+    assert.deepEqual(
+      columns.map((c) => [c.key, c.label, c.count, c.cards.map((x) => x.name)]),
+      [
+        ['1', '1', 8, ['Ragavan', 'Lightning Bolt']],
+        ['3', '3', 3, ['Blood Moon', 'Fable']],
+        ['7', '7+', 1, ['Golem']],
+        ['land', 'Lands', 20, ['Mountain']],
+        ['unknown', 'Not looked up', 4, ['Bolt Two', 'Mystery Card']],
+      ]
+    );
+  });
+
+  it('treats artifact lands and land creatures as lands', () => {
+    assert.equal(isLandType('Artifact Land'), true);
+    assert.equal(isLandType('Land Creature — Forest Dryad'), true);
+    assert.equal(isLandType('Creature — Elemental // Land'), false);
+    assert.equal(isLandType('Instant'), false);
   });
 });

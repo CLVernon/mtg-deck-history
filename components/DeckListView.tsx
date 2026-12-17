@@ -1,46 +1,51 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text, useTheme } from '@/components/Themed';
+import { Button } from '@/components/ui';
 import type { CardData } from '@/lib/cardData';
 import { companionChecks, describeCompanionCheck, type CompanionCheck } from '@/lib/companion';
-import { averageManaValue, describeStatus, groupByType, legality, lookupIn, manaCurve, type TypeSection } from '@/lib/deckStats';
-import { countCards, type ParsedDecklist } from '@/lib/links';
+import { averageManaValue, costColumns, describeStatus, legality, lookupIn, type CardLookup } from '@/lib/deckStats';
+import { countCards, type ParsedCard, type ParsedDecklist } from '@/lib/links';
 
-const PLURALS: Record<string, string> = {
-  Creature: 'Creatures',
-  Planeswalker: 'Planeswalkers',
-  Battle: 'Battles',
-  Instant: 'Instants',
-  Sorcery: 'Sorceries',
-  Artifact: 'Artifacts',
-  Enchantment: 'Enchantments',
-  Land: 'Lands',
-  Other: 'Other',
-  Unknown: 'Not looked up yet',
-};
+export type ListSection = 'main' | 'sideboard';
+
+/** How much of a stacked card stays visible: enough for its name strip. */
+const PEEK = 28;
+const GAP = 8;
+const MIN_TILE = 64;
+const MAX_TILE = 110;
 
 /**
- * A deck list as pictures: a summary line, legality in the deck's format,
- * the mana curve, then the main deck by card type and the sideboard, each
- * card as its Scryfall image with a count. Cards Scryfall has not answered
- * for yet (or does not know) are listed by name. A companion in the
- * sideboard gets a line saying whether the main deck follows its rule.
+ * A deck list laid out like MTGO: a summary line, legality in the deck's
+ * format, any companion check, then the main deck and the sideboard as
+ * columns by mana value (lands in their own column), each card as its
+ * Scryfall image stacked under the one above with its name and count on a
+ * strip. Tapping a card shows it large; with `onChangeCount` the preview
+ * also lets the count be changed, for the editor.
  */
-export function DeckListView({ list, data, loading, format }: { list: ParsedDecklist; data: ReadonlyMap<string, CardData>; loading: boolean; format: string }) {
+export function DeckListView({
+  list,
+  data,
+  loading,
+  format,
+  onChangeCount,
+}: {
+  list: ParsedDecklist;
+  data: ReadonlyMap<string, CardData>;
+  loading: boolean;
+  format: string;
+  onChangeCount?: (section: ListSection, name: string, delta: number) => void;
+}) {
   const theme = useTheme();
   const lookup = lookupIn(data);
   const mainCount = countCards(list.main);
   const avg = averageManaValue(list.main, lookup);
   const legal = legality([...list.main, ...list.sideboard], lookup, format);
-  const curve = manaCurve(list.main, lookup);
   const companions = companionChecks(list, lookup, format);
-  const peak = Math.max(1, ...curve.map((b) => b.count));
-  const summary = [
-    `${mainCount} ${mainCount === 1 ? 'card' : 'cards'}`,
-    avg === null ? null : `average mana value ${avg.toFixed(1)}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const [preview, setPreview] = useState<{ section: ListSection; name: string } | null>(null);
+  const previewCard = preview ? (preview.section === 'main' ? list.main : list.sideboard).find((c) => c.name === preview.name) ?? null : null;
+  const summary = [`${mainCount} ${mainCount === 1 ? 'card' : 'cards'}`, avg === null ? null : `average mana value ${avg.toFixed(1)}`].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.container}>
@@ -66,27 +71,19 @@ export function DeckListView({ list, data, loading, format }: { list: ParsedDeck
           {describeCompanionCheck(c)}
         </Text>
       ))}
-      {curve.some((b) => b.count > 0) ? (
-        <View style={styles.curve} accessibilityLabel={`Mana curve: ${curve.map((b) => `${b.label}: ${b.count}`).join(', ')}`}>
-          {curve.map((b) => (
-            <View key={b.label} style={styles.bar}>
-              <Text muted style={styles.barCount}>
-                {b.count > 0 ? b.count : ''}
-              </Text>
-              <View style={[styles.barFill, { height: Math.max(2, (b.count / peak) * 56), backgroundColor: b.count > 0 ? theme.tint : theme.border }]} />
-              <Text muted style={styles.barLabel}>
-                {b.label}
-              </Text>
-            </View>
-          ))}
+      {list.main.length > 0 ? <Columns cards={list.main} lookup={lookup} onPress={(name) => setPreview({ section: 'main', name })} /> : null}
+      {list.sideboard.length > 0 ? (
+        <View style={styles.block}>
+          <Text style={styles.blockTitle}>Sideboard ({countCards(list.sideboard)})</Text>
+          <Columns cards={list.sideboard} lookup={lookup} onPress={(name) => setPreview({ section: 'sideboard', name })} />
         </View>
       ) : null}
-      {groupByType(list.main, lookup).map((s) => (
-        <Section key={s.group} title={PLURALS[s.group] ?? s.group} section={s} data={data} />
-      ))}
-      {list.sideboard.length > 0 ? (
-        <Section title="Sideboard" section={{ group: 'Other', count: countCards(list.sideboard), cards: list.sideboard }} data={data} />
-      ) : null}
+      <CardPreview
+        card={previewCard}
+        data={previewCard ? lookup(previewCard.name) : undefined}
+        onClose={() => setPreview(null)}
+        onChangeCount={onChangeCount && preview ? (delta) => onChangeCount(preview.section, preview.name, delta) : undefined}
+      />
     </View>
   );
 }
@@ -96,34 +93,89 @@ export function companionColor(check: CompanionCheck, theme: { good: string; bad
   return check.status === 'ok' ? theme.good : check.status === 'broken' ? theme.bad : theme.textSecondary;
 }
 
-function Section({ title, section, data }: { title: string; section: TypeSection; data: ReadonlyMap<string, CardData> }) {
+/** The columns by mana value. Tiles are sized to fit the width when they can, and scroll sideways when they cannot. */
+function Columns({ cards, lookup, onPress }: { cards: ParsedCard[]; lookup: CardLookup; onPress: (name: string) => void }) {
   const theme = useTheme();
-  const lookup = lookupIn(data);
+  const [width, setWidth] = useState(0);
+  const columns = costColumns(cards, lookup);
+  const n = Math.max(1, columns.length);
+  const fit = width > 0 ? Math.floor((width - (n - 1) * GAP) / n) : MAX_TILE;
+  const tile = Math.max(MIN_TILE, Math.min(MAX_TILE, fit));
+  const height = Math.round(tile * 1.4);
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>
-        {title} ({section.count})
-      </Text>
-      <View style={styles.tiles}>
-        {section.cards.map((c) => {
-          const card = lookup(c.name);
-          return card?.image_small ? (
-            <View key={c.name} style={styles.tile} accessibilityLabel={`${c.quantity} ${card.name}`}>
-              <Image source={{ uri: card.image_small }} style={[styles.image, { backgroundColor: theme.cardMuted }]} accessibilityLabel={card.name} />
-              <View style={[styles.badge, { backgroundColor: theme.text }]}>
-                <Text style={[styles.badgeText, { color: theme.background }]}>{c.quantity}</Text>
-              </View>
-            </View>
-          ) : (
-            <View key={c.name} style={[styles.pill, { backgroundColor: theme.cardMuted }]}>
-              <Text style={styles.pillText}>
-                {c.quantity} {card?.name ?? c.name}
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: GAP }}>
+        {columns.map((col) => (
+          <View key={col.key} style={{ width: tile }} accessibilityLabel={`${col.label}: ${col.count} ${col.count === 1 ? 'card' : 'cards'}`}>
+            <View style={styles.columnHeader}>
+              <Text style={styles.columnLabel}>{col.label}</Text>
+              <Text muted style={styles.columnCount}>
+                {col.count}
               </Text>
             </View>
-          );
-        })}
-      </View>
+            {col.cards.map((c, i) => {
+              const card = lookup(c.name);
+              const label = `${c.quantity} ${card?.name ?? c.name}`;
+              return (
+                <Pressable
+                  key={c.name}
+                  onPress={() => onPress(c.name)}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  style={[styles.tile, { width: tile, height, marginTop: i === 0 ? 0 : PEEK - height, backgroundColor: theme.cardMuted, borderColor: theme.border }]}
+                >
+                  {card?.image_small ? <Image source={{ uri: card.image_small }} style={[styles.image, { width: tile, height }]} accessibilityLabel={card.name} /> : null}
+                  <View style={[styles.strip, card?.image_small ? styles.stripOnImage : null]}>
+                    <Text numberOfLines={1} style={[styles.stripText, { color: card?.image_small ? '#fff' : theme.text }]}>
+                      {label}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </ScrollView>
     </View>
+  );
+}
+
+/** A card shown large, with its count controls when the list is being edited. */
+function CardPreview({ card, data, onClose, onChangeCount }: { card: ParsedCard | null; data: CardData | undefined; onClose: () => void; onChangeCount?: (delta: number) => void }) {
+  const theme = useTheme();
+  const image = data?.image_normal || data?.image_small || '';
+  return (
+    <Modal visible={card !== null} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
+        <Pressable style={[styles.previewCard, { backgroundColor: theme.card }]} onPress={() => undefined}>
+          {image ? (
+            <Image source={{ uri: image }} style={[styles.previewImage, { backgroundColor: theme.cardMuted }]} accessibilityLabel={data?.name ?? card?.name} />
+          ) : (
+            <View style={[styles.previewImage, styles.previewMissing, { backgroundColor: theme.cardMuted }]}>
+              <Text muted>No picture yet</Text>
+            </View>
+          )}
+          <Text style={styles.previewName}>{data?.name ?? card?.name}</Text>
+          {data?.type_line ? (
+            <Text muted style={styles.previewType}>
+              {data.type_line}
+            </Text>
+          ) : null}
+          {onChangeCount && card ? (
+            <View style={styles.counter}>
+              <Pressable onPress={() => onChangeCount(-1)} accessibilityRole="button" accessibilityLabel="Remove one" style={[styles.counterButton, { backgroundColor: theme.cardMuted }]}>
+                <Text style={styles.counterText}>−</Text>
+              </Pressable>
+              <Text style={styles.count}>{card.quantity}</Text>
+              <Pressable onPress={() => onChangeCount(1)} accessibilityRole="button" accessibilityLabel="Add one" style={[styles.counterButton, { backgroundColor: theme.cardMuted }]}>
+                <Text style={styles.counterText}>+</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <Button title="Done" variant="ghost" onPress={onClose} />
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -131,18 +183,24 @@ const styles = StyleSheet.create({
   container: { gap: 14 },
   summary: { fontSize: 13 },
   legality: { fontSize: 13, fontWeight: '600', marginTop: -8 },
-  curve: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, paddingTop: 4 },
-  bar: { flex: 1, alignItems: 'center', gap: 2 },
-  barCount: { fontSize: 11, height: 14 },
-  barFill: { width: '100%', borderRadius: 4 },
-  barLabel: { fontSize: 11 },
-  section: { gap: 8 },
-  sectionTitle: { fontSize: 14, fontWeight: '600' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { width: 88, height: 123 },
-  image: { width: 88, height: 123, borderRadius: 5 },
-  badge: { position: 'absolute', right: 4, bottom: 4, minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  pillText: { fontSize: 13 },
+  block: { gap: 8 },
+  blockTitle: { fontSize: 14, fontWeight: '600' },
+  columnHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginBottom: 4 },
+  columnLabel: { fontSize: 13, fontWeight: '700' },
+  columnCount: { fontSize: 11 },
+  tile: { borderRadius: 5, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  image: { borderRadius: 5 },
+  strip: { position: 'absolute', left: 0, right: 0, top: 0, height: PEEK, justifyContent: 'center', paddingHorizontal: 4 },
+  stripOnImage: { backgroundColor: 'rgba(0,0,0,0.7)' },
+  stripText: { fontSize: 11, fontWeight: '600' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  previewCard: { borderRadius: 16, padding: 16, gap: 8, alignItems: 'center', maxWidth: 360, width: '100%' },
+  previewImage: { width: 280, height: 391, borderRadius: 12 },
+  previewMissing: { alignItems: 'center', justifyContent: 'center' },
+  previewName: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  previewType: { fontSize: 13, textAlign: 'center' },
+  counter: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  counterButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  counterText: { fontSize: 22, fontWeight: '600', lineHeight: 26 },
+  count: { fontSize: 18, fontWeight: '700', minWidth: 28, textAlign: 'center' },
 });

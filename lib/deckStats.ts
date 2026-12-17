@@ -24,6 +24,11 @@ export function typeGroup(typeLine: string): TypeGroup {
   return 'Other';
 }
 
+/** Whether a card's front face is a land (an artifact land or a land creature included). */
+export function isLandType(typeLine: string): boolean {
+  return /\bLand\b/i.test(typeLine.split(' // ')[0].split('—')[0]);
+}
+
 export type TypeSection = { group: TypeGroup | 'Unknown'; count: number; cards: ParsedCard[] };
 
 /** Cards by type in TYPE_GROUPS order (cards without data last), each section with its card count. */
@@ -50,7 +55,7 @@ export function manaCurve(cards: ParsedCard[], lookup: CardLookup): CurveBar[] {
   const bars = Array.from({ length: 8 }, (_, i) => ({ label: i === 7 ? '7+' : String(i), count: 0 }));
   for (const c of cards) {
     const data = lookup(c.name);
-    if (!data || typeGroup(data.type_line) === 'Land') continue;
+    if (!data || isLandType(data.type_line)) continue;
     bars[Math.min(7, Math.max(0, Math.round(data.mana_value)))].count += c.quantity;
   }
   return bars;
@@ -62,7 +67,7 @@ export function averageManaValue(cards: ParsedCard[], lookup: CardLookup): numbe
   let n = 0;
   for (const c of cards) {
     const data = lookup(c.name);
-    if (!data || typeGroup(data.type_line) === 'Land') continue;
+    if (!data || isLandType(data.type_line)) continue;
     total += data.mana_value * c.quantity;
     n += c.quantity;
   }
@@ -107,4 +112,31 @@ export function legality(cards: ParsedCard[], lookup: CardLookup, format: string
 /** "banned", "restricted" or "not legal" for a Scryfall legality status. */
 export function describeStatus(status: string): string {
   return status === 'banned' ? 'banned' : status === 'restricted' ? 'restricted' : 'not legal';
+}
+
+export type CostColumn = { key: string; label: string; count: number; cards: ParsedCard[] };
+
+const COLUMN_ORDER = ['0', '1', '2', '3', '4', '5', '6', '7', 'land', 'unknown'];
+const COLUMN_LABELS: Record<string, string> = { '7': '7+', land: 'Lands', unknown: 'Not looked up' };
+
+/**
+ * Cards in columns by mana value, as MTGO lays a deck out: nonland cards
+ * from 0 to 7+, then lands, then cards without data. Empty columns are left
+ * out; each column is sorted by card type, then name.
+ */
+export function costColumns(cards: ParsedCard[], lookup: CardLookup): CostColumn[] {
+  const buckets = new Map<string, ParsedCard[]>();
+  for (const c of cards) {
+    const data = lookup(c.name);
+    const key = !data ? 'unknown' : isLandType(data.type_line) ? 'land' : String(Math.min(7, Math.max(0, Math.round(data.mana_value))));
+    buckets.set(key, [...(buckets.get(key) ?? []), c]);
+  }
+  const rank = (c: ParsedCard) => {
+    const data = lookup(c.name);
+    return data ? TYPE_GROUPS.indexOf(typeGroup(data.type_line)) : TYPE_GROUPS.length;
+  };
+  return COLUMN_ORDER.filter((k) => buckets.has(k)).map((k) => {
+    const list = [...buckets.get(k)!].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    return { key: k, label: COLUMN_LABELS[k] ?? k, count: list.reduce((n, c) => n + c.quantity, 0), cards: list };
+  });
 }

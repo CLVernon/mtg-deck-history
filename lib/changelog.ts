@@ -20,9 +20,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.38.1';
+export const APP_VERSION = '1.39.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.39.0',
+    date: '2026-12-17',
+    title: 'Deck list laid out like MTGO',
+    notes: [
+      'The visual deck list is now columns by mana value, lands in their own column, with each card’s picture stacked under the one above and its name and count on a strip, as MTGO lays a deck out. The mana curve chart and the type sections are gone; the column headers carry the counts.',
+      'Tap a card to see it large.',
+    ],
+  },
   {
     version: '1.38.1',
     date: '2026-12-17',
