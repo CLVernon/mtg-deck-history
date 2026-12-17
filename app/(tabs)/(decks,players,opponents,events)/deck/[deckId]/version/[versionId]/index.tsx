@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { DeckListView } from '@/components/DeckListView';
+import { DeckListStats, DeckListView } from '@/components/DeckListView';
 import { RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
@@ -86,6 +86,7 @@ export default function VersionScreen() {
           Created {version.created_at.slice(0, 10)}
         </Text>
         {version.notes ? <Text>{version.notes}</Text> : null}
+        {version.decklist ? <DeckListStats list={parsed} data={cards.data} loading={cards.loading} format={deck?.format ?? ''} /> : null}
         {version.moxfield_url ? (
           <Button
             title={deckLinkLabel(version.moxfield_url)}
@@ -113,7 +114,7 @@ export default function VersionScreen() {
           </SectionTitle>
           <Card>
             {view === 'visual' ? (
-              <DeckListView list={parsed} data={cards.data} loading={cards.loading} format={deck?.format ?? ''} />
+              <DeckListView list={parsed} data={cards.data} />
             ) : (
               <Text style={[styles.decklist, { backgroundColor: theme.cardMuted }]} selectable>
                 {version.decklist}

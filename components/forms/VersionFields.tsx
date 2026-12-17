@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CardListEditor } from '@/components/CardListEditor';
-import { DeckListView, type ListSection } from '@/components/DeckListView';
+import { DeckListStats, DeckListView, type ListSection } from '@/components/DeckListView';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Field } from '@/components/ui';
 import { parseCardLines, formatCardLines, type CardLine } from '@/lib/cardLines';
@@ -137,7 +137,8 @@ export function VersionFields({
           <Text muted style={styles.visualLabel}>
             Visual · tap a card to change its count
           </Text>
-          <DeckListView list={parsed} data={cards.data} loading={cards.loading} format={format} onChangeCount={changeCount} />
+          <DeckListStats list={parsed} data={cards.data} loading={cards.loading} format={format} />
+          <DeckListView list={parsed} data={cards.data} onChangeCount={changeCount} />
         </View>
       ) : null}
       {showNotes ? (

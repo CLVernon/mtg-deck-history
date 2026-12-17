@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.40.0';
+export const APP_VERSION = '1.41.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.41.0',
+    date: '2026-12-17',
+    title: 'Deck stats with the version details',
+    notes: ['The card count, average mana value, format legality and companion check moved up to the version’s details card, so they are in view whether the list is shown visually or as text.'],
+  },
   {
     version: '1.40.0',
     date: '2026-12-17',

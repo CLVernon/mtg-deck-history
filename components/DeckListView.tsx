@@ -17,38 +17,20 @@ const MIN_TILE = 64;
 const MAX_TILE = 110;
 
 /**
- * A deck list laid out like MTGO: a summary line, legality in the deck's
- * format, any companion check, then the main deck and the sideboard as
- * columns by mana value (lands in their own column), each card as its
- * Scryfall image stacked under the one above with its name and count on a
- * strip. Tapping a card shows it large; with `onChangeCount` the preview
- * also lets the count be changed, for the editor.
+ * What a deck list adds up to: card count and average mana value, legality
+ * in the deck's format and any companion check. Shown with the version's
+ * details whichever way the list is displayed, and in the editor.
  */
-export function DeckListView({
-  list,
-  data,
-  loading,
-  format,
-  onChangeCount,
-}: {
-  list: ParsedDecklist;
-  data: ReadonlyMap<string, CardData>;
-  loading: boolean;
-  format: string;
-  onChangeCount?: (section: ListSection, name: string, delta: number) => void;
-}) {
+export function DeckListStats({ list, data, loading, format }: { list: ParsedDecklist; data: ReadonlyMap<string, CardData>; loading: boolean; format: string }) {
   const theme = useTheme();
   const lookup = lookupIn(data);
   const mainCount = countCards(list.main);
   const avg = averageManaValue(list.main, lookup);
   const legal = legality([...list.main, ...list.sideboard], lookup, format);
   const companions = companionChecks(list, lookup, format);
-  const [preview, setPreview] = useState<{ section: ListSection; name: string } | null>(null);
-  const previewCard = preview ? (preview.section === 'main' ? list.main : list.sideboard).find((c) => c.name === preview.name) ?? null : null;
   const summary = [`${mainCount} ${mainCount === 1 ? 'card' : 'cards'}`, avg === null ? null : `average mana value ${avg.toFixed(1)}`].filter(Boolean).join(' · ');
-
   return (
-    <View style={styles.container}>
+    <View style={styles.stats}>
       <Text muted style={styles.summary}>
         {summary}
         {loading ? ' · looking up cards…' : ''}
@@ -71,6 +53,32 @@ export function DeckListView({
           {describeCompanionCheck(c)}
         </Text>
       ))}
+    </View>
+  );
+}
+
+/**
+ * A deck list laid out like MTGO: the main deck and the sideboard as
+ * columns by mana value (lands in their own column), each card as its
+ * Scryfall image stacked under the one above with its name and count on a
+ * strip. Tapping a card shows it large; with `onChangeCount` the preview
+ * also lets the count be changed, for the editor.
+ */
+export function DeckListView({
+  list,
+  data,
+  onChangeCount,
+}: {
+  list: ParsedDecklist;
+  data: ReadonlyMap<string, CardData>;
+  onChangeCount?: (section: ListSection, name: string, delta: number) => void;
+}) {
+  const lookup = lookupIn(data);
+  const [preview, setPreview] = useState<{ section: ListSection; name: string } | null>(null);
+  const previewCard = preview ? (preview.section === 'main' ? list.main : list.sideboard).find((c) => c.name === preview.name) ?? null : null;
+
+  return (
+    <View style={styles.container}>
       {list.main.length > 0 ? <Columns cards={list.main} lookup={lookup} onPress={(name) => setPreview({ section: 'main', name })} /> : null}
       {list.sideboard.length > 0 ? (
         <View style={styles.block}>
@@ -181,8 +189,9 @@ function CardPreview({ card, data, onClose, onChangeCount }: { card: ParsedCard 
 
 const styles = StyleSheet.create({
   container: { gap: 14 },
+  stats: { gap: 6 },
   summary: { fontSize: 13 },
-  legality: { fontSize: 13, fontWeight: '600', marginTop: -8 },
+  legality: { fontSize: 13, fontWeight: '600' },
   block: { gap: 8 },
   blockTitle: { fontSize: 14, fontWeight: '600' },
   columnHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginBottom: 4 },

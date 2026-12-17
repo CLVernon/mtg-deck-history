@@ -110,9 +110,10 @@ stay tied to the exact list that earned them.
 - A version's page shows the list in a **Visual** view laid out like
   MTGO: columns by mana value with the lands in their own column, each
   card as its picture stacked under the one above with its name and count
-  on a strip. Tap a card to see it large. Above the columns are the card
-  count, the average mana value, and whether every card is legal in the
-  deck's format (banned or not-legal cards are named). Card details come from
+  on a strip. Tap a card to see it large. The card count, the average
+  mana value, whether every card is legal in the deck's format (banned or
+  not-legal cards are named) and the companion check sit with the
+  version's details at the top of the page, in either view. Card details come from
   Scryfall the first time a list is opened with a connection and are kept
   on the device. Bans are announced on Mondays at 4pm UK time, so a list
   opened after that is checked against Scryfall again. In the background
