@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.43.1';
+export const APP_VERSION = '1.44.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.44.0',
+    date: '2026-12-17',
+    title: 'Searchable version history',
+    notes: ['The Version history page has a search box that narrows the releases to those mentioning every word you type (in the version, title, date or notes), and shows ten releases a page with Previous and Next.'],
+  },
   {
     version: '1.43.1',
     date: '2026-12-17',
@@ -456,6 +462,19 @@ export function latestRelease(): Release {
 }
 
 /** "14 Dec 2026" for an ISO date; the raw string if it does not parse. */
+/**
+ * Releases whose version, title, notes or date mention every word of the
+ * query, case ignored; an empty query matches all. Order is kept.
+ */
+export function searchReleases(releases: readonly Release[], query: string): Release[] {
+  const words = query.toLowerCase().split(/\s+/).filter((w) => w !== '');
+  if (words.length === 0) return [...releases];
+  return releases.filter((r) => {
+    const haystack = [r.version, r.title, r.date, formatReleaseDate(r.date), ...r.notes].join('\n').toLowerCase();
+    return words.every((w) => haystack.includes(w));
+  });
+}
+
 export function formatReleaseDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;

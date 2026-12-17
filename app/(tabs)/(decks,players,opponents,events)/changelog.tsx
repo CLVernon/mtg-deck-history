@@ -1,22 +1,44 @@
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Text, useTheme } from '@/components/Themed';
-import { Card, Screen, Tag } from '@/components/ui';
-import { APP_VERSION, RELEASES, formatReleaseDate } from '@/lib/changelog';
+import { Card, EmptyState, Field, Pager, Screen, Tag } from '@/components/ui';
+import { APP_VERSION, RELEASES, formatReleaseDate, searchReleases } from '@/lib/changelog';
+import { pageSlice } from '@/lib/paging';
 
-/** Every release of the app, newest first, with what changed for the user. */
+const RELEASES_PER_PAGE = 10;
+
+/** Every release of the app, newest first, with what changed for the user; searchable, ten a page. */
 export default function ChangelogScreen() {
   const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const matches = useMemo(() => searchReleases(RELEASES, query), [query]);
+  const shown = pageSlice(matches, page, RELEASES_PER_PAGE);
   return (
     <Screen width="narrow">
       <Text muted style={styles.intro}>
         You are on version {APP_VERSION}. The web app updates itself the next time it is opened with a connection.
       </Text>
-      {RELEASES.map((release, i) => (
+      <Field
+        label="Search"
+        value={query}
+        onChangeText={(next) => {
+          setQuery(next);
+          setPage(0);
+        }}
+        placeholder="e.g. sideboard, 1.30, companion"
+        hint={query.trim() === '' ? `${RELEASES.length} releases` : `${matches.length} of ${RELEASES.length} releases mention every word`}
+        autoCapitalize="none"
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+      />
+      {shown.length === 0 ? <EmptyState title="No release matches" body="Try fewer or different words." /> : null}
+      {shown.map((release) => (
         <Card key={release.version} style={styles.release}>
           <View style={styles.head}>
             <Text style={styles.version}>Version {release.version}</Text>
-            {i === 0 ? <Tag label="Current" color={theme.tint} background={theme.tintSoft} /> : null}
+            {release.version === APP_VERSION ? <Tag label="Current" color={theme.tint} background={theme.tintSoft} /> : null}
           </View>
           <Text muted style={styles.date}>
             {formatReleaseDate(release.date)}
@@ -32,6 +54,7 @@ export default function ChangelogScreen() {
           ))}
         </Card>
       ))}
+      <Pager page={page} total={matches.length} pageSize={RELEASES_PER_PAGE} onChange={setPage} />
     </Screen>
   );
 }

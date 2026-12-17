@@ -365,7 +365,9 @@ or open an issue here:
 <https://github.com/CLVernon/mtg-deck-history/issues>.
 
 **Version history**, next to it in the Help section, lists every release
-and what changed, and shows which version you are on.
+and what changed, ten a page, and shows which version you are on. The
+search box narrows the list to releases that mention every word you type,
+in the version number, title, date or notes.
 
 ## For developers
 

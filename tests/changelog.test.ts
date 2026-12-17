@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { APP_VERSION, RELEASES, compareVersions, formatReleaseDate, latestRelease } from '../lib/changelog';
+import { APP_VERSION, RELEASES, compareVersions, formatReleaseDate, latestRelease, searchReleases } from '../lib/changelog';
 
 test('the newest release is the app version in app.json and package.json', () => {
   const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')) as { expo: { version: string } };
@@ -32,4 +32,17 @@ test('formatReleaseDate and compareVersions', () => {
   assert.ok(compareVersions('1.10.0', '1.9.3') > 0);
   assert.ok(compareVersions('1.2', '1.2.0') === 0);
   assert.ok(compareVersions('0.9.9', '1.0.0') < 0);
+});
+
+test('searchReleases matches every word against version, title, date and notes, case ignored', () => {
+  const releases = [
+    { version: '1.2.0', date: '2026-12-01', title: 'Sideboard guide', notes: ['Plans per opponent deck.'] },
+    { version: '1.1.0', date: '2026-11-20', title: 'Events', notes: ['Matches group into events.'] },
+  ];
+  assert.deepEqual(searchReleases(releases, '').map((r) => r.version), ['1.2.0', '1.1.0']);
+  assert.deepEqual(searchReleases(releases, 'SIDEBOARD').map((r) => r.version), ['1.2.0']);
+  assert.deepEqual(searchReleases(releases, 'opponent plans').map((r) => r.version), ['1.2.0']);
+  assert.deepEqual(searchReleases(releases, '1.1').map((r) => r.version), ['1.1.0']);
+  assert.deepEqual(searchReleases(releases, 'nov 2026').map((r) => r.version), ['1.1.0']);
+  assert.deepEqual(searchReleases(releases, 'nothing here'), []);
 });
