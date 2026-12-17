@@ -65,17 +65,20 @@ export function DeckListStats({ list, data, loading, format }: { list: ParsedDec
  * Scryfall image stacked under the one above. Two checkboxes, remembered on
  * the device, choose between one tile per card with its count and one tile
  * per copy, and whether a name strip is drawn. Tapping a card shows it
- * large; with `onChangeCount` the preview also lets the count be changed,
- * for the editor.
+ * large; with `onChangeCount` the preview also lets the count be changed
+ * and, with `onMove`, a copy moved to the other section, for the editor.
  */
 export function DeckListView({
   list,
   data,
   onChangeCount,
+  onMove,
 }: {
   list: ParsedDecklist;
   data: ReadonlyMap<string, CardData>;
   onChangeCount?: (section: ListSection, name: string, delta: number) => void;
+  /** Moves one copy of a card from `section` to the other section. */
+  onMove?: (section: ListSection, name: string) => void;
 }) {
   const lookup = lookupIn(data);
   const [eachCopy, setEachCopy] = useBoolPreference(PREFERENCE_KEYS.visualEachCopy, false);
@@ -101,6 +104,16 @@ export function DeckListView({
         data={previewCard ? lookup(previewCard.name) : undefined}
         onClose={() => setPreview(null)}
         onChangeCount={onChangeCount && preview ? (delta) => onChangeCount(preview.section, preview.name, delta) : undefined}
+        onMove={
+          onMove && preview
+            ? () => {
+                onMove(preview.section, preview.name);
+                // Follow the card when its last copy leaves the section.
+                if (previewCard && previewCard.quantity <= 1) setPreview({ section: otherSection(preview.section), name: preview.name });
+              }
+            : undefined
+        }
+        section={preview?.section ?? 'main'}
       />
     </View>
   );
@@ -168,7 +181,25 @@ function Columns({ cards, lookup, eachCopy, showNames, onPress }: { cards: Parse
 }
 
 /** A card shown large, with its count controls when the list is being edited. */
-function CardPreview({ card, data, onClose, onChangeCount }: { card: ParsedCard | null; data: CardData | undefined; onClose: () => void; onChangeCount?: (delta: number) => void }) {
+function otherSection(section: ListSection): ListSection {
+  return section === 'main' ? 'sideboard' : 'main';
+}
+
+function CardPreview({
+  card,
+  data,
+  section,
+  onClose,
+  onChangeCount,
+  onMove,
+}: {
+  card: ParsedCard | null;
+  data: CardData | undefined;
+  section: ListSection;
+  onClose: () => void;
+  onChangeCount?: (delta: number) => void;
+  onMove?: () => void;
+}) {
   const theme = useTheme();
   const image = data?.image_normal || data?.image_small || '';
   return (
@@ -199,6 +230,7 @@ function CardPreview({ card, data, onClose, onChangeCount }: { card: ParsedCard 
               </Pressable>
             </View>
           ) : null}
+          {onMove && card ? <Button title={section === 'main' ? 'Move one to sideboard' : 'Move one to main deck'} variant="secondary" onPress={onMove} /> : null}
           <Button title="Done" variant="ghost" onPress={onClose} />
         </Pressable>
       </Pressable>

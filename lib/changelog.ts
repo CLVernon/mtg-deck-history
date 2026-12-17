@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.46.0';
+export const APP_VERSION = '1.47.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.47.0',
+    date: '2026-12-17',
+    title: 'Move cards between main deck and sideboard',
+    notes: ['While editing a deck list, the card popup in the visual view has a button that moves one copy to the sideboard or back to the main deck. When the last copy moves, the popup follows it.'],
+  },
   {
     version: '1.46.0',
     date: '2026-12-17',

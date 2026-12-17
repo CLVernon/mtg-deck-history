@@ -71,6 +71,20 @@ export function VersionFields({
     });
     setRevision((r) => r + 1);
   };
+  /** Moves one copy between main deck and sideboard, appending the card to the other section when it is not there yet. */
+  const moveCard = (from: ListSection, name: string) => {
+    const take = (list: ParsedCard[]) =>
+      list.map((c) => (c.name === name ? { ...c, quantity: c.quantity - 1 } : c)).filter((c) => c.quantity > 0);
+    const give = (list: ParsedCard[]) =>
+      list.some((c) => c.name === name) ? list.map((c) => (c.name === name ? { ...c, quantity: c.quantity + 1 } : c)) : [...list, { name, quantity: 1 }];
+    set({
+      decklist: formatDecklist({
+        main: from === 'main' ? take(parsed.main) : give(parsed.main),
+        sideboard: from === 'sideboard' ? take(parsed.sideboard) : give(parsed.sideboard),
+      }),
+    });
+    setRevision((r) => r + 1);
+  };
   const usePasted = () => {
     set({ decklist: formatDecklist(parseDecklist(pasteText)) });
     setRevision((r) => r + 1);
@@ -151,10 +165,10 @@ export function VersionFields({
         {parsed.main.length + parsed.sideboard.length > 0 ? (
           <View style={[styles.visual, bp.compact ? styles.stackedPane : styles.visualPane]}>
             <Text muted style={styles.visualLabel}>
-              Visual · tap a card to change its count
+              Visual · tap a card to change its count or move it
             </Text>
             <DeckListStats list={parsed} data={cards.data} loading={cards.loading} format={format} />
-            <DeckListView list={parsed} data={cards.data} onChangeCount={changeCount} />
+            <DeckListView list={parsed} data={cards.data} onChangeCount={changeCount} onMove={moveCard} />
           </View>
         ) : null}
       </View>

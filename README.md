@@ -106,7 +106,8 @@ stay tied to the exact list that earned them.
   from Moxfield, Arena, MTGO or plain "4 Card Name" lines and turns it
   into rows. Beside the rows (under them on a phone) the list is shown
   visually, in the same columns as the version page, as you type; tap a
-  card there to add or remove a copy. A link to the list on a deck site is optional.
+  card there to add or remove a copy, or to move a copy between the main
+  deck and the sideboard. A link to the list on a deck site is optional.
 - A version's page shows the list in a **Visual** view laid out like
   MTGO: columns by mana value with the lands in their own column, each
   card as its picture stacked under the one above with its name and count
