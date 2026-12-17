@@ -93,11 +93,11 @@ export default function VersionScreen() {
             icon="openLink"
             onPress={() => WebBrowser.openBrowserAsync(version.moxfield_url)}
           />
-        ) : (
+        ) : version.decklist.trim() === '' ? (
           <Text muted style={styles.meta}>
-            No deck list link. Edit the version to add a Moxfield link.
+            No deck list yet. Edit the version to add one, or a link to it on a deck site.
           </Text>
-        )}
+        ) : null}
       </Card>
 
       {version.decklist ? (

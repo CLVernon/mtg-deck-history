@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.38.0';
+export const APP_VERSION = '1.38.1';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.38.1',
+    date: '2026-12-17',
+    title: 'No link nag when the list is in the app',
+    notes: ['A version that has its deck list in the app no longer says it is missing a deck site link. The hint only shows when there is neither a list nor a link.'],
+  },
   {
     version: '1.38.0',
     date: '2026-12-17',
