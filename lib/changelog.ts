@@ -20,9 +20,19 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.32.0';
+export const APP_VERSION = '1.33.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.33.0',
+    date: '2026-12-17',
+    title: 'Build the deck list in the app',
+    notes: [
+      'A version’s deck list is edited as card rows, main deck and sideboard apart, with counts and Scryfall card names as you type, instead of a text box.',
+      'Each list shows its total and warns in amber when the main deck is short of the format’s minimum or the sideboard is over 15.',
+      'Paste a list instead takes any text export and turns it into rows.',
+    ],
+  },
   {
     version: '1.32.0',
     date: '2026-12-17',

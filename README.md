@@ -97,7 +97,14 @@ stay tied to the exact list that earned them.
 - The first version is **v1** and is created with the deck.
 - Tap **New version** on the deck page. Choose **Minor** for a few card swaps
   (v1 becomes v1.1, then v1.2) or **Major** for a new build (v2). Give it a
-  label, a link to the list and, if you like, paste the deck list as text.
+  label and build the list.
+- The deck list is edited as card rows, main deck and sideboard apart: set
+  the count with − and + and type the name, with Scryfall suggesting cards
+  as you type. Each list shows its total, in amber when the main deck is
+  short of the format's minimum (60, 40 for Limited, 100 for Commander) or
+  the sideboard is over 15. **Paste a list instead** takes a text export
+  from Moxfield, Arena, MTGO or plain "4 Card Name" lines and turns it
+  into rows. A link to the list on a deck site is optional.
 - A new version can copy the previous version's sideboard guide as a
   starting point.
 - A version with a deck list offers **Copy list** (the plain text every

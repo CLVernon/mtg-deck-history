@@ -4,15 +4,16 @@ import { VersionForm } from '@/components/forms/VersionForm';
 import { Button, Loading, Screen } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { confirmAsync, notifyAsync } from '@/lib/confirm';
-import { deleteVersion, getVersion, updateVersion } from '@/lib/repo';
+import { deleteVersion, getDeck, getVersion, updateVersion } from '@/lib/repo';
 import { versionName } from '@/lib/versions';
 
 export default function EditVersionScreen() {
-  const { versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
+  const { deckId, versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
   const vid = Number(versionId);
   const db = useSQLiteContext();
   const router = useRouter();
-  const { data: version } = useFocusedQuery((db) => getVersion(db, vid), [vid]);
+  const { data } = useFocusedQuery(async (db) => ({ version: await getVersion(db, vid), deck: await getDeck(db, Number(deckId)) }), [vid, deckId]);
+  const version = data?.version;
 
   if (!version) return <Loading />;
 
@@ -36,6 +37,7 @@ export default function EditVersionScreen() {
     <Screen width="narrow">
       <VersionForm
         initial={version}
+        format={data?.deck?.format ?? ''}
         submitLabel="Save changes"
         onSubmit={async (input) => {
           await updateVersion(db, vid, input);

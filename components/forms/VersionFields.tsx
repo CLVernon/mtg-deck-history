@@ -1,32 +1,60 @@
-import { useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { Field } from '@/components/ui';
-import { countCards, parseDecklist } from '@/lib/links';
+import { CardListEditor } from '@/components/CardListEditor';
+import { Text, useTheme } from '@/components/Themed';
+import { Button, Field } from '@/components/ui';
+import { parseCardLines, formatCardLines, type CardLine } from '@/lib/cardLines';
+import { formatDecklist } from '@/lib/decklistExport';
+import { deckSizeRule, describeDeckSize } from '@/lib/deckRules';
+import { countCards, parseDecklist, type ParsedCard } from '@/lib/links';
 import type { VersionInput } from '@/lib/types';
 
 export type VersionDraft = VersionInput;
 
 export const emptyVersionDraft = (): VersionDraft => ({ label: '', moxfield_url: '', decklist: '', notes: '' });
 
-/** The fields that describe one deck version; shared by the version form and the new-deck form. */
+const toLine = (c: ParsedCard): CardLine => ({ count: c.quantity, name: c.name });
+const toCard = (l: CardLine): ParsedCard => ({ quantity: l.count, name: l.name });
+
+/**
+ * The fields that describe one deck version; shared by the version form and
+ * the new-deck form. The deck list is edited as card rows (main deck and
+ * sideboard, Scryfall names) and stored as the plain text format; a pasted
+ * list can replace the rows.
+ */
 export function VersionFields({
   value,
   onChange,
   urlError,
+  format = '',
   showNotes = true,
   autoFocusLabel = false,
 }: {
   value: VersionDraft;
   onChange: (next: VersionDraft) => void;
   urlError?: string;
+  /** The deck's format, for the expected deck size. */
+  format?: string;
   showNotes?: boolean;
   autoFocusLabel?: boolean;
 }) {
+  const theme = useTheme();
   const parsed = useMemo(() => parseDecklist(value.decklist), [value.decklist]);
-  const mainCount = countCards(parsed.main);
-  const sideCount = countCards(parsed.sideboard);
+  const size = describeDeckSize(countCards(parsed.main), countCards(parsed.sideboard), deckSizeRule(format));
+  // The row editors keep their own rows; bumping this resets them from the text (after a paste).
+  const [revision, setRevision] = useState(0);
+  const [pasting, setPasting] = useState(false);
+  const [pasteText, setPasteText] = useState('');
   const set = (patch: Partial<VersionDraft>) => onChange({ ...value, ...patch });
+  const setMain = (text: string) => set({ decklist: formatDecklist({ main: parseCardLines(text).map(toCard), sideboard: parsed.sideboard }) });
+  const setSide = (text: string) => set({ decklist: formatDecklist({ main: parsed.main, sideboard: parseCardLines(text).map(toCard) }) });
+  const usePasted = () => {
+    set({ decklist: formatDecklist(parseDecklist(pasteText)) });
+    setRevision((r) => r + 1);
+    setPasting(false);
+    setPasteText('');
+  };
 
   return (
     <>
@@ -39,31 +67,60 @@ export function VersionFields({
         autoFocus={autoFocusLabel}
       />
       <Field
-        label="Deck list link"
+        label="Deck list link (optional)"
         value={value.moxfield_url}
         onChangeText={(moxfield_url) => set({ moxfield_url })}
         placeholder="https://moxfield.com/decks/…"
-        hint="Moxfield, Archidekt, or any other deck builder link."
+        hint="Moxfield, Archidekt, or any other deck builder link, if you keep the list there too."
         error={urlError}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
       />
-      <Field
-        label="Deck list (optional)"
-        value={value.decklist}
-        onChangeText={(decklist) => set({ decklist })}
-        placeholder={'4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Wear // Tear'}
-        hint={
-          value.decklist.trim() === ''
-            ? 'Paste a text export so the list is viewable offline.'
-            : `${mainCount} main deck · ${sideCount} sideboard`
-        }
-        multiline
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.decklist}
+      {pasting ? (
+        <View style={styles.paste}>
+          <Field
+            label="Paste a deck list"
+            value={pasteText}
+            onChangeText={setPasteText}
+            placeholder={'4 Lightning Bolt\n4 Ragavan, Nimble Pilferer\n…\n\nSideboard\n2 Wear // Tear'}
+            hint="Any text export: Moxfield, Arena, MTGO or plain “4 Card Name” lines. It replaces the rows below."
+            multiline
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            style={styles.pasteInput}
+          />
+          <View style={styles.pasteButtons}>
+            <Button title="Use this list" variant="secondary" onPress={usePasted} disabled={pasteText.trim() === ''} />
+            <Button title="Cancel" variant="ghost" onPress={() => setPasting(false)} />
+          </View>
+        </View>
+      ) : (
+        <Button title="Paste a list instead" variant="ghost" onPress={() => setPasting(true)} />
+      )}
+      <CardListEditor
+        key={`main-${revision}`}
+        label="Main deck"
+        value={formatCardLines(parsed.main.map(toLine), '')}
+        onChange={setMain}
+        sign=""
+        maxCount={99}
+        placeholder="Add a card"
+        total={size.main}
       />
+      {!size.mainOk && parsed.main.length > 0 ? <Text style={[styles.warn, { color: theme.warning }]}>{size.main}</Text> : null}
+      <CardListEditor
+        key={`side-${revision}`}
+        label="Sideboard"
+        value={formatCardLines(parsed.sideboard.map(toLine), '')}
+        onChange={setSide}
+        sign=""
+        maxCount={99}
+        placeholder="Add a sideboard card"
+        total={size.side}
+      />
+      {!size.sideOk ? <Text style={[styles.warn, { color: theme.warning }]}>{size.side}</Text> : null}
       {showNotes ? (
         <Field label="Notes" value={value.notes} onChangeText={(notes) => set({ notes })} placeholder="Why these changes?" multiline />
       ) : null}
@@ -72,5 +129,8 @@ export function VersionFields({
 }
 
 const styles = StyleSheet.create({
-  decklist: { minHeight: 140, fontFamily: 'SpaceMono', fontSize: 13 },
+  paste: { gap: 8 },
+  pasteInput: { minHeight: 140, fontFamily: 'SpaceMono', fontSize: 13 },
+  pasteButtons: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  warn: { fontSize: 13, fontWeight: '600', marginTop: -6 },
 });

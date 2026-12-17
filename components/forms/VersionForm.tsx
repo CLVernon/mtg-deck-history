@@ -13,10 +13,13 @@ export function VersionForm({
   initial,
   existingVersions,
   previousVersionLabel,
+  format = '',
   onSubmit,
   submitLabel,
 }: {
   initial?: VersionInput;
+  /** The deck's format, for the expected deck size. */
+  format?: string;
   /** For a new version: the deck's current versions, used to offer major vs minor numbering. */
   existingVersions?: VersionNumber[];
   /** When set, offers to copy the previous version's sideboard guide. */
@@ -84,6 +87,7 @@ export function VersionForm({
           setUrlError(undefined);
         }}
         urlError={urlError}
+        format={format}
         autoFocusLabel={!initial}
       />
       {previousVersionLabel !== undefined ? (

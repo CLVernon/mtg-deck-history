@@ -11,7 +11,6 @@ import { formatCardLines, parseCardLines } from '@/lib/cardLines';
 
 type Row = { id: number; count: number; name: string };
 
-const MAX_COUNT = 15;
 
 /**
  * Edits a card list ("+2 Wear // Tear" per line) as rows: a count stepper,
@@ -29,17 +28,21 @@ export function CardListEditor({
   placeholder = 'Card name',
   hint,
   total,
+  maxCount = 15,
 }: {
   label: string;
   value: string;
   onChange: (text: string) => void;
-  sign: '+' | '-';
+  /** Written before each count: a sideboarding direction, or nothing for a plain deck list. */
+  sign: '+' | '-' | '';
   /** Names offered before Scryfall's, e.g. this version's decklist. */
   localNames?: string[];
   placeholder?: string;
   hint?: string;
   /** Shown after the label, e.g. "3 cards". */
   total?: string;
+  /** The most copies one row can hold (15 for a plan; a deck list allows more for basic lands). */
+  maxCount?: number;
 }) {
   const theme = useTheme();
   const [rows, setRows] = useState<Row[]>(() => [
@@ -85,7 +88,7 @@ export function CardListEditor({
                 {sign}
                 {row.count}
               </Text>
-              <StepButton label={`More ${row.name || 'copies'}`} text="+" disabled={row.count >= MAX_COUNT} onPress={() => update(row.id, { count: row.count + 1 })} />
+              <StepButton label={`More ${row.name || 'copies'}`} text="+" disabled={row.count >= maxCount} onPress={() => update(row.id, { count: row.count + 1 })} />
             </View>
             <View style={styles.name}>
               <CardNameField value={row.name} onChangeText={(name) => update(row.id, { name })} localNames={localNames} placeholder={last ? placeholder : 'Card name'} />

@@ -186,6 +186,7 @@ export function DeckForm({
                 setUrlError(undefined);
               }}
               urlError={urlError}
+              format={format}
               showNotes={false}
             />
             <Button title={submitLabel} onPress={submit} disabled={saving} />
