@@ -20,9 +20,18 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.31.1';
+export const APP_VERSION = '1.32.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.32.0',
+    date: '2026-12-17',
+    title: 'Copy, download and register a deck list',
+    notes: [
+      'A version with a deck list has Copy list and Download .txt (Share on a phone), in the plain text Arena, MTGO and every deck site import.',
+      'Registration sheet opens decklist.org with the main deck and sideboard filled in, ready to add your name and print for a tournament.',
+    ],
+  },
   {
     version: '1.31.1',
     date: '2026-12-16',

@@ -179,6 +179,8 @@ lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
 lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
 lib/events.ts              Events by id: `event_uid` on each match (legacy rows: name + day, casual by name), grouping, which event a new match joins, day formatting (unit tested)
+lib/decklistExport.ts      Deck list as plain text, file name, decklist.org registration-sheet link (unit tested)
+lib/files.ts               Clipboard and save/share a text file (web download, native share sheet)
 lib/changelog.ts           Release notes shown on the Version history page, one change per version (feature: minor bump, fix: patch); APP_VERSION must match app.json (unit tested)
 lib/versions.ts            Version naming (v1, v1.1) and next-number rules (unit tested)
 lib/sideboarding.ts        Groups earlier sideboarding into distinct plans for the match form (unit tested)

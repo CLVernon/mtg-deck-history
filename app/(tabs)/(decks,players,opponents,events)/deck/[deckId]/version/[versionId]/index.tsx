@@ -1,17 +1,20 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { formatRecord, summarize } from '@/lib/analytics';
+import { decklistFileName, formatDecklist, registrationSheetUrl } from '@/lib/decklistExport';
+import { copyText, saveTextFile } from '@/lib/files';
 import { countCards, deckLinkLabel, parseDecklist } from '@/lib/links';
-import { getVersion, listGuideEntries, listMatchesForDeck } from '@/lib/repo';
+import { notifyAsync } from '@/lib/confirm';
+import { getDeck, getVersion, listGuideEntries, listMatchesForDeck } from '@/lib/repo';
 import { unplannedMatchups } from '@/lib/sideboarding';
-import { versionTitle } from '@/lib/versions';
+import { versionName, versionTitle } from '@/lib/versions';
 
 export default function VersionScreen() {
   const { deckId, versionId } = useLocalSearchParams<{ deckId: string; versionId: string }>();
@@ -20,14 +23,16 @@ export default function VersionScreen() {
   const router = useRouter();
   const theme = useTheme();
   const [showList, setShowList] = useState(false);
+  const [fileStatus, setFileStatus] = useState<string | null>(null);
   const { data, loading } = useFocusedQuery(
     async (db) => {
-      const [version, guide, matches] = await Promise.all([
+      const [deck, version, guide, matches] = await Promise.all([
+        getDeck(db, id),
         getVersion(db, vid),
         listGuideEntries(db, vid),
         listMatchesForDeck(db, id, vid),
       ]);
-      return { version, guide, matches };
+      return { deck, version, guide, matches };
     },
     [id, vid]
   );
@@ -36,10 +41,22 @@ export default function VersionScreen() {
   const unplanned = useMemo(() => unplannedMatchups(data?.matches ?? [], data?.guide ?? []), [data]);
 
   if (loading || !data) return <Loading />;
-  const { version, guide, matches } = data;
+  const { deck, version, guide, matches } = data;
   if (!version) return <EmptyState title="Version not found" />;
 
   const title = versionTitle(version);
+  const listText = formatDecklist(parsed);
+  const copyList = async () => {
+    const done = await copyText(listText, title);
+    if (done && Platform.OS === 'web') await notifyAsync('Copied', 'The deck list is on the clipboard, ready to paste into Arena, MTGO or a deck site.');
+  };
+  const saveList = async () => {
+    try {
+      setFileStatus(await saveTextFile(decklistFileName(deck?.name ?? 'Deck', versionName(version)), listText, 'text/plain', 'Save or send deck list'));
+    } catch (e) {
+      setFileStatus(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   return (
     <Screen width="wide">
@@ -87,6 +104,21 @@ export default function VersionScreen() {
             {showList ? (
               <Text style={[styles.decklist, { backgroundColor: theme.cardMuted }]} selectable>
                 {version.decklist}
+              </Text>
+            ) : null}
+            <View style={styles.tools}>
+              <Button title="Copy list" variant="secondary" icon="copy" onPress={() => void copyList()} />
+              <Button title={Platform.OS === 'web' ? 'Download .txt' : 'Share .txt'} variant="secondary" icon="download" onPress={() => void saveList()} />
+              <Button
+                title="Registration sheet"
+                variant="secondary"
+                icon="openLink"
+                onPress={() => WebBrowser.openBrowserAsync(registrationSheetUrl(parsed))}
+              />
+            </View>
+            {fileStatus ? (
+              <Text muted style={styles.meta}>
+                {fileStatus}
               </Text>
             ) : null}
           </>
@@ -192,5 +224,6 @@ export default function VersionScreen() {
 const styles = StyleSheet.create({
   meta: { fontSize: 13 },
   decklist: { fontFamily: 'SpaceMono', fontSize: 13, padding: 12, borderRadius: 10 },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   list: { gap: 10 },
 });

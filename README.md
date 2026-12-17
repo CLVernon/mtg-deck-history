@@ -100,6 +100,11 @@ stay tied to the exact list that earned them.
   label, a link to the list and, if you like, paste the deck list as text.
 - A new version can copy the previous version's sideboard guide as a
   starting point.
+- A version with a deck list offers **Copy list** (the plain text every
+  deck site, Arena and MTGO import), **Download .txt** (the share sheet on
+  a phone) and **Registration sheet**, which opens decklist.org with the
+  main deck and sideboard already filled in, ready to add your name and
+  print for a tournament.
 
 Match logging always picks the newest version by default; you can choose an
 older one if you are playing it.

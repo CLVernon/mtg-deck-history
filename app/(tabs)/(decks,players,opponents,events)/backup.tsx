@@ -1,7 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -11,6 +10,7 @@ import { Button, Card, Loading, Screen, SectionTitle } from '@/components/ui';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { backupFileName, exportBackup, importBackup, parseBackup, summarizeBackup, type BackupSummary } from '@/lib/backup';
 import { emitChange } from '@/lib/changes';
+import { saveTextFile } from '@/lib/files';
 import { markCloudResync } from '@/lib/syncStore';
 import { confirmAsync } from '@/lib/confirm';
 
@@ -31,19 +31,7 @@ export default function BackupScreen() {
       const backup = await exportBackup(db);
       const json = JSON.stringify(backup, null, 2);
       const name = backupFileName(backup.exported_at);
-      if (Platform.OS === 'web') {
-        downloadOnWeb(name, json);
-        setStatus(`Downloaded ${name}.`);
-      } else {
-        const file = new File(Paths.cache, name);
-        await file.write(json);
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Save or send backup', UTI: 'public.json' });
-          setStatus(`Shared ${name}.`);
-        } else {
-          setStatus(`Saved to ${file.uri}`);
-        }
-      }
+      setStatus(await saveTextFile(name, json, 'application/json', 'Save or send backup'));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -140,16 +128,6 @@ export default function BackupScreen() {
       ) : null}
     </Screen>
   );
-}
-
-function downloadOnWeb(name: string, json: string) {
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const styles = StyleSheet.create({
