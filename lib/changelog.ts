@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.44.1';
+export const APP_VERSION = '1.44.2';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.44.2',
+    date: '2026-12-17',
+    title: 'New version opens again',
+    notes: ['“New version” from a deck page opened the version page with “Version not found” instead of the form. It opens the form again.'],
+  },
   {
     version: '1.44.1',
     date: '2026-12-17',

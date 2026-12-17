@@ -90,7 +90,13 @@ assets/logo/    SVG sources for every icon
   the side rail; tab screens render `PageHeader` for their title.
 - **New screens** go in `app/(tabs)/(decks,players,opponents,events)/` and get a
   `Stack.Screen` entry in that folder's `_layout.tsx`, unless they are
-  modal forms, which go under `app/deck/` and the root `_layout.tsx`.
+  modal forms, which go under `app/deck/` and the root `_layout.tsx`. A
+  tab page with a dynamic segment must be a leaf file
+  (`version/[versionId].tsx`), never a directory index: Expo Router prefers
+  a directory index in the current group over a root modal with a static
+  name at that position, so `version/new` would open the version page.
+  `tests/routes.test.ts` resolves every modal href with the router's own
+  matcher; add new modals to it.
 - **Deck accents**: `lib/accent.ts` → colour identity when set, otherwise a
   hash of the name. Banner text is always white, so use the `deep` stops
   behind text.

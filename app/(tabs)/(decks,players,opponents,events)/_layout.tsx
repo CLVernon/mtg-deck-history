@@ -41,7 +41,7 @@ export default function TabStackLayout() {
       <Stack.Screen name="deck/[deckId]/index" options={{ title: 'Deck' }} />
       <Stack.Screen name="deck/[deckId]/analytics" options={{ title: 'Analytics' }} />
       <Stack.Screen name="deck/[deckId]/matches" options={{ title: 'Matches' }} />
-      <Stack.Screen name="deck/[deckId]/version/[versionId]/index" options={{ title: 'Version' }} />
+      <Stack.Screen name="deck/[deckId]/version/[versionId]" options={{ title: 'Version' }} />
       <Stack.Screen name="deck/[deckId]/match/[matchId]" options={{ title: 'Match' }} />
       <Stack.Screen name="player/[name]" options={{ title: 'Player' }} />
       <Stack.Screen name="opponent-deck/[name]" options={{ title: 'Opponent deck' }} />
