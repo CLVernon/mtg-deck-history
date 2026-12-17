@@ -11,7 +11,7 @@ import { OutcomeBadge } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Chip, ChipRow, Field, Grid } from '@/components/ui';
 import { isISODate, matchOutcome, todayISODate } from '@/lib/analytics';
-import { joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
+import { describeCardCount, describeSwap, joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
 import { describeDays, eventIdOf, groupEvents, newEventId, resolveEvent, shiftDay, type EventSummary } from '@/lib/events';
 import { findGuideEntry, listGuideEntriesForDeck, listMatchesAround, listNotedMatches, listOpponentDeckHistory, listSideboardedMatches } from '@/lib/repo';
 import { matchupNotes, similarGuides, summarizePastPlans, type MatchupNote, type PastPlan } from '@/lib/sideboarding';
@@ -99,6 +99,7 @@ export function MatchForm({
     setPlanRevision((n) => n + 1);
   };
   const planEmpty = plan.cards_in.trim() === '' && plan.cards_out.trim() === '';
+  const swap = describeSwap(plan.cards_in, plan.cards_out);
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [gameNotes, setGameNotes] = useState<[string, string, string]>([
     initial?.game1_notes ?? '',
@@ -405,6 +406,7 @@ export function MatchForm({
               sign="+"
               localNames={[...decklist.sideboard, ...decklist.main]}
               placeholder="Add from sideboard"
+              total={describeCardCount(plan.cards_in)}
             />
             <CardListEditor
               key={`out-${planRevision}`}
@@ -414,8 +416,14 @@ export function MatchForm({
               sign="-"
               localNames={[...decklist.main, ...decklist.sideboard]}
               placeholder="Add from main deck"
+              total={describeCardCount(plan.cards_out)}
               hint="What came in and out. Note in the match notes if you deviated from the guide."
             />
+            {!planEmpty ? (
+              <Text style={[styles.swap, { color: swap.balanced ? theme.textSecondary : theme.warning }]} accessibilityLiveRegion="polite">
+                {swap.text}
+              </Text>
+            ) : null}
           </Card>
 
           <Card>
@@ -449,6 +457,7 @@ export function MatchForm({
 
 const styles = StyleSheet.create({
   column: { gap: 16 },
+  swap: { fontSize: 13, fontWeight: '600', marginTop: -6 },
   eventPicker: { gap: 6, marginTop: -6 },
   eventHint: { fontSize: 12 },
   label: { fontSize: 13, fontWeight: '500' },

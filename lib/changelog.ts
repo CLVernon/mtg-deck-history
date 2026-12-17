@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.44.0';
+export const APP_VERSION = '1.44.1';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.44.1',
+    date: '2026-12-17',
+    title: 'Sideboard counts on the match form',
+    notes: ['The Brought in and Took out lists when logging or editing a match show how many cards each holds, with a “3 in, 3 out” line under them that turns amber when the counts differ, as the guide’s lists do.'],
+  },
   {
     version: '1.44.0',
     date: '2026-12-17',

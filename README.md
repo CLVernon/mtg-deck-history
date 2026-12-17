@@ -194,7 +194,8 @@ play:
   before** (grouped into distinct plans with their record and whether they
   match the guide). Each has a **Use** button that fills in the **Brought
   in** and **Took out** lists, which work exactly like the guide's: counts,
-  card names with the deck's own cards and Scryfall suggestions.
+  card names with the deck's own cards and Scryfall suggestions, and the
+  "3 in, 3 out" line under them.
 - If there is no plan for that deck, you can **borrow a similar matchup's**:
   search your other plans (every version of the deck) and pick one; it is
   shown like a guide with the same **Use this plan** button.

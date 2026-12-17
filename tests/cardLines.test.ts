@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { countCards, describeSwap, formatCardLines, joinSideboarded, parseCardLine, parseCardLines, parseDecklist, splitSideboarded } from '../lib/cardLines';
+import { countCards, describeCardCount, describeSwap, formatCardLines, joinSideboarded, parseCardLine, parseCardLines, parseDecklist, splitSideboarded } from '../lib/cardLines';
 
 describe('card totals', () => {
   it('adds the counts up and ignores blank lines', () => {
     assert.equal(countCards(''), 0);
     assert.equal(countCards('+2 Wear // Tear\n\n+1 Blood Moon\n'), 3);
     assert.equal(countCards('Blood Moon'), 1);
+    assert.equal(describeCardCount(''), undefined);
+    assert.equal(describeCardCount('+1 Blood Moon'), '1 card');
+    assert.equal(describeCardCount('+2 Wear // Tear\n+1 Blood Moon'), '3 cards');
   });
   it('says whether a plan swaps as many cards in as out', () => {
     assert.deepEqual(describeSwap('+2 Wear // Tear\n+1 Blood Moon', '-3 Galvanic Discharge'), { text: '3 in, 3 out', balanced: true });

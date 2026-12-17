@@ -37,6 +37,12 @@ export function countCards(text: string): number {
   return parseCardLines(text).reduce((sum, l) => sum + l.count, 0);
 }
 
+/** "3 cards" for a list's label, or nothing for an empty list. */
+export function describeCardCount(text: string): string | undefined {
+  const n = countCards(text);
+  return n === 0 ? undefined : `${n} ${n === 1 ? 'card' : 'cards'}`;
+}
+
 /**
  * One line summing up a sideboard plan: "3 in, 3 out", or with a warning
  * when the counts differ, since the deck then changes size.

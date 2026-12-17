@@ -7,7 +7,7 @@ import { CardListEditor } from '@/components/CardListEditor';
 import { MatchupNotes } from '@/components/MatchupNotes';
 import { Text, useTheme } from '@/components/Themed';
 import { Button, Card, Field } from '@/components/ui';
-import { countCards, describeSwap, joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
+import { describeCardCount, describeSwap, joinSideboarded, parseDecklist, splitSideboarded } from '@/lib/cardLines';
 import { listNotedMatches, listSideboardedMatches } from '@/lib/repo';
 import { matchupNotes, summarizePastPlans, type MatchupNote, type PastPlan } from '@/lib/sideboarding';
 import type { GuideEntryInput } from '@/lib/types';
@@ -80,10 +80,6 @@ export function GuideEntryForm({
     setCardsOut(split.cards_out);
     setListRevision((r) => r + 1);
   };
-  const cardsLabel = (text: string) => {
-    const n = countCards(text);
-    return n === 0 ? undefined : `${n} ${n === 1 ? 'card' : 'cards'}`;
-  };
 
   const submit = async () => {
     if (opponentDeck.trim() === '') {
@@ -144,7 +140,7 @@ export function GuideEntryForm({
         sign="+"
         localNames={[...deck.sideboard, ...deck.main]}
         placeholder="Add from sideboard"
-        total={cardsLabel(cardsIn)}
+        total={describeCardCount(cardsIn)}
       />
       <CardListEditor
         key={`out-${listRevision}`}
@@ -155,7 +151,7 @@ export function GuideEntryForm({
         localNames={[...deck.main, ...deck.sideboard]}
         placeholder="Add from main deck"
         hint={decklist.trim() === '' ? 'Add the decklist to this version and its cards are suggested here first.' : undefined}
-        total={cardsLabel(cardsOut)}
+        total={describeCardCount(cardsOut)}
       />
       {cardsIn.trim() !== '' || cardsOut.trim() !== '' ? (
         <Text style={[styles.swap, { color: swap.balanced ? theme.textSecondary : theme.warning }]} accessibilityLiveRegion="polite">
