@@ -160,4 +160,25 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     }
     await db.execAsync('PRAGMA user_version = 9');
   }
+  if (current < 10) {
+    // A local cache of Scryfall card data (type, cost, legality, price, picture) keyed by the name as
+    // written in a list. Not synced and not in backups: it is refetched when missing.
+    await db.execAsync(`CREATE TABLE IF NOT EXISTS cards (
+      name_key TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      type_line TEXT NOT NULL DEFAULT '',
+      mana_cost TEXT NOT NULL DEFAULT '',
+      mana_value REAL NOT NULL DEFAULT 0,
+      colors TEXT NOT NULL DEFAULT '',
+      color_identity TEXT NOT NULL DEFAULT '',
+      keywords TEXT NOT NULL DEFAULT '[]',
+      oracle_text TEXT NOT NULL DEFAULT '',
+      legalities TEXT NOT NULL DEFAULT '{}',
+      price_usd TEXT NOT NULL DEFAULT '',
+      image_small TEXT NOT NULL DEFAULT '',
+      image_normal TEXT NOT NULL DEFAULT '',
+      fetched_at TEXT NOT NULL
+    )`);
+    await db.execAsync('PRAGMA user_version = 10');
+  }
 }

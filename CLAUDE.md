@@ -54,6 +54,7 @@ components/     ui.tsx (Screen, Card, Grid, Split, PageHeader, Pager, Button…)
                 SyncBanner (floating sync pill), ManaPicker, MatchupNotes (fold-out of earlier match notes vs a deck),
                 CardListEditor (card rows with count + Scryfall names), forms/
 hooks/          useFocusedQuery (re-runs a query on focus and on data changes),
+                useCardData (Scryfall card data for a list of names via the local cards cache),
                 useBreakpoint (compact < 700 ≤ medium < 1024 ≤ wide),
                 useCardNameSuggestions (local names, then Scryfall)
 lib/            Pure logic and data access. repo.ts is the only place SQL
@@ -116,6 +117,10 @@ assets/logo/    SVG sources for every icon
   the app works offline. Keep the Worker on
   Cloudflare's free tier: one request per sync, no polling, and no query
   that scans a user's rows on an ordinary sync.
+- **Card data cache**: the `cards` table (lib/cardData.ts) is a local
+  Scryfall cache keyed by the name as written in a list. It is not synced
+  and not in backups, so it is exempt from the column rule above; anything
+  derived from it must cope with a card being absent.
 - **Sync rows**: anything that changes the backup format changes what the
   Worker stores as `payload`; the Worker never parses payloads, so no server
   change is needed for new fields, but `parseBackup` defaults must still

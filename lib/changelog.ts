@@ -20,9 +20,19 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.33.0';
+export const APP_VERSION = '1.34.0';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.34.0',
+    date: '2026-12-17',
+    title: 'A visual deck list',
+    notes: [
+      'A version’s page shows its list as card pictures grouped by type with a count on each, the mana curve, the average mana value and a rough price. Text shows the plain list.',
+      'The list is checked against the deck’s format: banned and not-legal cards are named.',
+      'Card details come from Scryfall the first time a list is opened with a connection and are kept on the device; prices and legality refresh after a week.',
+    ],
+  },
   {
     version: '1.33.0',
     date: '2026-12-17',

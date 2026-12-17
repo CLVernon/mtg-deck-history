@@ -22,6 +22,7 @@ import type {
   TombstoneKind,
   VersionInput,
 } from './types';
+import { fromRow, toRow, type CardData } from './cardData';
 import { eventIdOf } from './events';
 import { newUid, nowIso } from './uid';
 
@@ -607,4 +608,38 @@ export async function listDeckSuggestions(db: SQLiteDatabase, field: DeckSuggest
     }
   }
   return values;
+}
+
+// ---------------------------------------------------------------------------
+// Card data cache (Scryfall; local only, see lib/cardData.ts)
+// ---------------------------------------------------------------------------
+
+/** Cached card rows for the given name keys (missing ones are simply absent). */
+export async function getCachedCards(db: SQLiteDatabase, nameKeys: string[]): Promise<CardData[]> {
+  const out: CardData[] = [];
+  for (let i = 0; i < nameKeys.length; i += 100) {
+    const chunk = nameKeys.slice(i, i + 100);
+    const rows = await db.getAllAsync<ReturnType<typeof toRow>>(
+      `SELECT * FROM cards WHERE name_key IN (${chunk.map(() => '?').join(', ')})`,
+      ...chunk
+    );
+    for (const r of rows) out.push(fromRow(r));
+  }
+  return out;
+}
+
+/** Stores (or refreshes) card rows. A cache write: no change event, nothing to sync. */
+export async function putCachedCards(db: SQLiteDatabase, cards: CardData[]): Promise<void> {
+  if (cards.length === 0) return;
+  await db.withTransactionAsync(async () => {
+    for (const c of cards) {
+      const r = toRow(c);
+      await db.runAsync(
+        `INSERT OR REPLACE INTO cards
+          (name_key, name, type_line, mana_cost, mana_value, colors, color_identity, keywords, oracle_text, legalities, price_usd, image_small, image_normal, fetched_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        r.name_key, r.name, r.type_line, r.mana_cost, r.mana_value, r.colors, r.color_identity, r.keywords, r.oracle_text, r.legalities, r.price_usd, r.image_small, r.image_normal, r.fetched_at
+      );
+    }
+  });
 }

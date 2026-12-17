@@ -105,6 +105,13 @@ stay tied to the exact list that earned them.
   the sideboard is over 15. **Paste a list instead** takes a text export
   from Moxfield, Arena, MTGO or plain "4 Card Name" lines and turns it
   into rows. A link to the list on a deck site is optional.
+- A version's page shows the list in a **Visual** view: the cards as
+  pictures grouped by type with a count on each, the mana curve, the
+  average mana value, a rough price, and whether every card is legal in
+  the deck's format (banned or not-legal cards are named). Card details
+  come from Scryfall the first time a list is opened with a connection and
+  are kept on the device; prices and legality refresh after a week. **Text**
+  shows the plain list.
 - A new version can copy the previous version's sideboard guide as a
   starting point.
 - A version with a deck list offers **Copy list** (the plain text every

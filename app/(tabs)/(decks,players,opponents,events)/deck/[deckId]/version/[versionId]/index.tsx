@@ -3,9 +3,11 @@ import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { DeckListView } from '@/components/DeckListView';
 import { RecordTiles } from '@/components/Stats';
 import { Text, useTheme } from '@/components/Themed';
-import { Button, Card, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, EmptyState, IconButton, ListItem, Loading, Screen, SectionTitle, Split } from '@/components/ui';
+import { useCardData } from '@/hooks/useCardData';
 import { useFocusedQuery } from '@/hooks/useFocusedQuery';
 import { formatRecord, summarize } from '@/lib/analytics';
 import { decklistFileName, formatDecklist, registrationSheetUrl } from '@/lib/decklistExport';
@@ -22,7 +24,7 @@ export default function VersionScreen() {
   const vid = Number(versionId);
   const router = useRouter();
   const theme = useTheme();
-  const [showList, setShowList] = useState(false);
+  const [view, setView] = useState<'visual' | 'text'>('visual');
   const [fileStatus, setFileStatus] = useState<string | null>(null);
   const { data, loading } = useFocusedQuery(
     async (db) => {
@@ -38,6 +40,8 @@ export default function VersionScreen() {
   );
   const record = useMemo(() => summarize(data?.matches ?? []), [data]);
   const parsed = useMemo(() => parseDecklist(data?.version?.decklist ?? ''), [data]);
+  const cardNames = useMemo(() => [...parsed.main, ...parsed.sideboard].map((c) => c.name), [parsed]);
+  const cards = useCardData(cardNames);
   const unplanned = useMemo(() => unplannedMatchups(data?.matches ?? [], data?.guide ?? []), [data]);
 
   if (loading || !data) return <Loading />;
@@ -94,18 +98,27 @@ export default function VersionScreen() {
             No deck list link. Edit the version to add a Moxfield link.
           </Text>
         )}
-        {version.decklist ? (
-          <>
-            <Button
-              title={showList ? 'Hide deck list' : `Show deck list (${countCards(parsed.main)} + ${countCards(parsed.sideboard)})`}
-              variant="ghost"
-              onPress={() => setShowList((s) => !s)}
-            />
-            {showList ? (
+      </Card>
+
+      {version.decklist ? (
+        <>
+          <SectionTitle
+            action={
+              <ChipRow>
+                <Chip label="Visual" selected={view === 'visual'} onPress={() => setView('visual')} />
+                <Chip label="Text" selected={view === 'text'} onPress={() => setView('text')} />
+              </ChipRow>
+            }>
+            Deck list · {countCards(parsed.main)} + {countCards(parsed.sideboard)}
+          </SectionTitle>
+          <Card>
+            {view === 'visual' ? (
+              <DeckListView list={parsed} data={cards.data} loading={cards.loading} format={deck?.format ?? ''} />
+            ) : (
               <Text style={[styles.decklist, { backgroundColor: theme.cardMuted }]} selectable>
                 {version.decklist}
               </Text>
-            ) : null}
+            )}
             <View style={styles.tools}>
               <Button title="Copy list" variant="secondary" icon="copy" onPress={() => void copyList()} />
               <Button title={Platform.OS === 'web' ? 'Download .txt' : 'Share .txt'} variant="secondary" icon="download" onPress={() => void saveList()} />
@@ -121,9 +134,9 @@ export default function VersionScreen() {
                 {fileStatus}
               </Text>
             ) : null}
-          </>
-        ) : null}
-      </Card>
+          </Card>
+        </>
+      ) : null}
 
       {matches.length > 0 ? (
         <>

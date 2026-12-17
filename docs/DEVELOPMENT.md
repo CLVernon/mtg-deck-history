@@ -159,6 +159,7 @@ components/                UI primitives, forms, stats widgets, side rail, deck 
 hooks/useFocusedQuery.ts   Re-runs a DB query whenever a screen gains focus
 hooks/useBreakpoint.ts     Current window size class (compact / medium / wide)
 hooks/useKeyCardArt.ts     Runs the key-card art backfill for a screen's decks and reloads it when art was saved
+hooks/useCardData.ts       Card data for a list of names: the local cache first, then Scryfall's collection endpoint for the rest (75 names a request), stored for next time
 lib/layout.ts              Breakpoints and grid column maths (unit tested)
 lib/accent.ts              Per-deck accent colour from the deck name (unit tested)
 lib/db.ts                  SQLite schema and migrations
@@ -179,6 +180,8 @@ lib/mana.ts                Colour identity letters, names (Boros, Grixis…) and
 lib/scryfall.ts            Key-card name suggestions and art lookup on Scryfall (parser unit tested)
 lib/keyCardArt.ts          Fills in missing key-card art for decks that arrived without it (unit tested)
 lib/events.ts              Events by id: `event_uid` on each match (legacy rows: name + day, casual by name), grouping, which event a new match joins, day formatting (unit tested)
+lib/cardData.ts            Scryfall card data as the app keeps it (parsing, matching a collection answer to the names asked for), cached in the local `cards` table, which is not synced or backed up (unit tested)
+lib/deckStats.ts           Type groups, mana curve, legality and price of a list from card data (unit tested)
 lib/deckRules.ts           Deck size per format and the totals line under each list (unit tested)
 lib/decklistExport.ts      Deck list as plain text, file name, decklist.org registration-sheet link (unit tested)
 lib/files.ts               Clipboard and save/share a text file (web download, native share sheet)

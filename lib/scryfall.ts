@@ -59,6 +59,29 @@ export async function fetchCard(name: string, signal?: AbortSignal): Promise<Car
   return parseCard(await res.json());
 }
 
+/** How many cards one collection request may name; Scryfall's limit. */
+export const COLLECTION_CHUNK = 75;
+
+/**
+ * Looks up many cards by exact name in one request (Scryfall's collection
+ * endpoint, at most COLLECTION_CHUNK names). Returns the raw card objects it
+ * found; names it did not know are simply absent. Throws when the request
+ * never got an answer, so a caller can tell "unknown card" from "offline".
+ */
+export async function fetchCollection(names: string[], signal?: AbortSignal): Promise<unknown[]> {
+  const identifiers = names.map((n) => n.trim()).filter((n) => n !== '').slice(0, COLLECTION_CHUNK).map((name) => ({ name }));
+  if (identifiers.length === 0) return [];
+  const res = await fetch(`${API}/cards/collection`, {
+    method: 'POST',
+    signal,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifiers }),
+  });
+  if (!res.ok) throw new Error(`Scryfall answered ${res.status}`);
+  const json = (await res.json()) as { data?: unknown };
+  return Array.isArray(json.data) ? json.data : [];
+}
+
 /** `fetchCard` that fails soft: null whenever nothing usable came back. */
 export async function lookupCard(name: string, signal?: AbortSignal): Promise<CardInfo | null> {
   try {
