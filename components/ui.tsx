@@ -1,5 +1,5 @@
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   View as RNView,
@@ -434,9 +434,32 @@ export function Chip({
   );
 }
 
+/**
+ * A row of chips that scrolls sideways. On the web the mouse wheel scrolls
+ * it too (a wheel over a row that can still move goes sideways; at either
+ * end the page scrolls as usual) and the scrollbar shows, since a mouse
+ * cannot drag the row the way a finger can.
+ */
 export function ChipRow({ children }: { children: ReactNode }) {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = (ref.current as unknown as { getScrollableNode?: () => HTMLElement } | null)?.getScrollableNode?.();
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = node.scrollWidth - node.clientWidth;
+      if (max <= 0) return;
+      const next = Math.max(0, Math.min(max, node.scrollLeft + e.deltaY));
+      if (next === node.scrollLeft) return;
+      node.scrollLeft = next;
+      e.preventDefault();
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }, []);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'} contentContainerStyle={styles.chipRow}>
       {children}
     </ScrollView>
   );
@@ -565,7 +588,7 @@ export const styles = StyleSheet.create({
   checkboxLabel: { fontSize: 14 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   chipText: { fontSize: 14, fontWeight: '500' },
-  chipRow: { gap: 8, paddingVertical: 2 },
+  chipRow: { gap: 8, paddingVertical: 2, paddingBottom: Platform.OS === 'web' ? 6 : 2 },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
   tagText: { fontSize: 12, fontWeight: '600' },
   emptyCard: { alignItems: 'center', paddingVertical: 28, gap: 8 },

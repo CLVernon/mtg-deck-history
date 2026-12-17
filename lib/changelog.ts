@@ -20,9 +20,21 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.44.2';
+export const APP_VERSION = '1.45.1';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.45.1',
+    date: '2026-12-17',
+    title: 'Chip rows scroll with the mouse',
+    notes: ['Rows of chips (events, results, filters) scroll sideways with the mouse wheel on the web and show a scrollbar, so chips past the edge can be reached without a touch screen.'],
+  },
+  {
+    version: '1.45.0',
+    date: '2026-12-17',
+    title: 'New event chip first',
+    notes: ['When logging a match, the New event chip now comes before the recent events, so starting a second league with the same name on the same day is always one tap away.'],
+  },
   {
     version: '1.44.2',
     date: '2026-12-17',

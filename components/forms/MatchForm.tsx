@@ -241,6 +241,7 @@ export function MatchForm({
             {recentEvents.length > 0 || event.trim() !== '' ? (
               <View style={styles.eventPicker}>
                 <ChipRow>
+                  {event.trim() !== '' ? <Chip label="New event" selected={continuing === null} onPress={() => setEventChoice('new')} /> : null}
                   {recentEvents.map((e) => (
                     <Chip
                       key={e.id}
@@ -252,7 +253,6 @@ export function MatchForm({
                       }}
                     />
                   ))}
-                  {event.trim() !== '' ? <Chip label="New event" selected={continuing === null} onPress={() => setEventChoice('new')} /> : null}
                 </ChipRow>
                 {event.trim() !== '' ? (
                   <Text muted style={styles.eventHint} accessibilityLiveRegion="polite">

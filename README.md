@@ -175,13 +175,14 @@ play:
 - **Date** defaults to today. **Event** (FNM, RCQ…), **Opponent** and
   **Opponent deck** suggest what you have typed before, so names stay
   consistent and your stats stay together.
-- **Which event the match joins**: under the event name, chips list the
-  events of the last week (and any casual one) with their days. A line
-  says what will happen: a name that matches an event played on the
-  match's date continues it ("Continues FNM, 3 matches so far"), anything
-  else starts a new event. Tap a chip to add the match to that event
-  instead, for day two of a tournament, or tap **New event** to start a
-  second league with the same name on the same day. Casual play (a name
+- **Which event the match joins**: under the event name, a **New event**
+  chip comes first, then chips for the events of the last week (and any
+  casual one) with their days. A line says what will happen: a name that
+  matches an event played on the match's date continues it ("Continues
+  FNM, 3 matches so far"), anything else starts a new event. Tap an
+  event's chip to add the match to it instead, for day two of a
+  tournament, or tap **New event** to start a second league with the same
+  name on the same day. Casual play (a name
   containing "Casual") continues the existing casual event whatever the
   date.
 - Typing an opponent's name shows the decks they have played against you
