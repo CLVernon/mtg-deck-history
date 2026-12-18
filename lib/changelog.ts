@@ -20,9 +20,15 @@ export type Release = {
   notes: string[];
 };
 
-export const APP_VERSION = '1.47.0';
+export const APP_VERSION = '1.47.1';
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.47.1',
+    date: '2026-12-18',
+    title: 'Pasted foil cards keep their name',
+    notes: ['A Moxfield export line with a foil marker, such as "1 Blood Moon (2XM) 108 *F*", pasted into the deck list editor now gives the card name alone instead of keeping the set, number and marker in it.'],
+  },
   {
     version: '1.47.0',
     date: '2026-12-17',

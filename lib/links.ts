@@ -70,7 +70,7 @@ export function parseDecklist(text: string): ParsedDecklist {
     // A blank line after the main deck with no header is the MTGO/Arena convention.
     if (sawBlank && section === 'main' && result.main.length > 0) section = 'sideboard';
     sawBlank = false;
-    const name = match[2].replace(/\s+\([A-Za-z0-9]+\)\s*\d*[a-z]?\s*$/i, '').trim();
+    const name = match[2].replace(/\s+\([A-Za-z0-9]+\)\s*[\w-]*\s*(\*F\*)?\s*$/i, '').trim();
     result[section].push({ quantity: Number(match[1]), name });
   }
   return result;
