@@ -21,7 +21,7 @@ User-facing docs: `README.md`. Technical docs: `docs/DEVELOPMENT.md`.
 - All work goes straight to `main`. Do not open pull requests or create
   branches unless asked.
 - Before saying a task is done, run `npm run check` (typecheck, lint, unit
-  tests) and make sure it passes.
+  tests, UI tests) and make sure it passes.
 - For anything visible, export the web app (`npm run web:build`) and check
   it in a headless browser (Playwright is preinstalled in the cloud
   environment) at a phone width and a desktop width. Serve `dist/` with a
@@ -65,7 +65,9 @@ constants/      Colors.ts (theme tokens), app.ts (repo/issue URLs)
 public/         Web template (index.html with %BASE_URL% placeholders,
                 manifest, icons, yield.html hand-off page)
 scripts/        build-sw.mjs: fills placeholders and writes the service worker
-tests/          node --test suites for lib/ (run with npm test)
+tests/          node --test suites for lib/ (npm test); sqlite.ts runs the real schema on node:sqlite
+tests/ui/       jest + React Native Testing Library: the real app rendered from app/ through
+                expo-router/testing-library on an in-memory database (npm run test:ui); harness.tsx has openApp/seed
 worker/         Shared sync server: Cloudflare Worker (passkey accounts, per-user rows) + D1 migrations; its own package.json
                 (npm run deploy / migrate there); excluded from the app's tsc and lint
 assets/logo/    SVG sources for every icon
@@ -84,6 +86,13 @@ assets/logo/    SVG sources for every icon
 - **Keep logic in `lib/`** as pure functions with tests; screens and
   components stay thin. Tests import `.ts` files directly through
   `tests/register.mjs`.
+- **Every user-visible behaviour has a UI test** in `tests/ui/` (see
+  `docs/DEVELOPMENT.md`, Tests): open the app at the screen with
+  `openApp(url, seed)`, act like the user and assert the text, the route and
+  the database rows. Adding, moving or changing a feature means adding or
+  changing its test in the same commit; a feature without a test is not
+  done. Repo queries and migrations are tested in `tests/repo.test.ts` and
+  `tests/db.test.ts` on the real schema.
 - **Responsive layout**: use `Screen` (width `narrow` for forms, `wide` for
   dashboards), `Grid`, `Split` and `PageHeader` from `components/ui.tsx`
   rather than ad-hoc media logic. Wide screens hide the tab header and show
@@ -137,7 +146,8 @@ assets/logo/    SVG sources for every icon
 ## Commands
 
 ```bash
-npm run check        # tsc --noEmit + expo lint + node --test
+npm run check        # tsc --noEmit + expo lint + node --test + jest (UI)
+npm run test:ui      # jest alone; npx jest tests/ui/<file> for one suite
 npm run web:build    # export web app into dist/ with service worker
 npx expo start       # dev server (press w for web)
 ```

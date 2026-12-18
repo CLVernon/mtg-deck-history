@@ -275,9 +275,37 @@ and, once signed in, in the sync server's database.
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # expo lint
-npm test            # node --test on lib/ (analytics, backup, changelog, cloud sync, events, key-card art, layout + accents, links, mana + scryfall, match filter, merge, paging, sideboarding, sync status, versions)
-npm run check       # all three
+npm test            # node --test on lib/: pure logic, plus the schema, migrations and every repo query on Node's own SQLite
+npm run test:ui     # jest: the real screens rendered with React Native Testing Library on an in-memory database
+npm run check       # all four
 ```
+
+### Tests
+
+Two harnesses, both run by `npm run check` and by the Pages workflow:
+
+- **`tests/*.test.ts`** (`node --test`, no build step): one file per `lib/`
+  module. `tests/sqlite.ts` implements the part of expo-sqlite's
+  `SQLiteDatabase` the app uses on Node's built-in `node:sqlite`, so
+  `tests/db.test.ts` runs the real migrations (from a v1 database forward)
+  and `tests/repo.test.ts` runs every query in `lib/repo.ts` against the
+  real schema.
+- **`tests/ui/*.test.tsx`** (Jest with the `jest-expo` preset and
+  `@testing-library/react-native`): `tests/ui/harness.tsx` renders the
+  whole app from `app/` through `expo-router/testing-library` at a URL,
+  after a seed callback has inserted rows with `lib/repo.ts` functions.
+  `expo-sqlite` is mapped to `tests/ui/mocks/expo-sqlite.tsx`, whose
+  provider opens a fresh in-memory database and runs the migrations;
+  `global.fetch` is a stub (Scryfall answers with no cards unless a test
+  gives it some); `setWindowWidth(390 | 1440)` picks the phone or desktop
+  layout. Tests press buttons, type into fields and assert what is on the
+  screen, where the router went and what reached the database, so a
+  screen that loses a line or a route that stops resolving fails a test.
+  The preset renders as iOS, so web-only code (the one-tab lock, wheel
+  scrolling, file download) is not covered here; check it in a browser.
+
+Every user-visible behaviour should have a UI test; every `lib/` function a
+unit test. When a feature changes, change its test in the same commit.
 
 ## Data model
 
